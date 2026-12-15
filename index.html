@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chemin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Chemin</title>
+<style>
+  :root {
+    --bg: #000;
+    --tile: #1c1c1e;
+    --fill: #2c2c2e;
+    --fill-2: #3a3a3c;
+    --text: #f5f5f7;
+    --sub: #86868b;
+    --sep: rgba(84, 84, 88, .45);
+    --r: 28px;
+    --spring: cubic-bezier(.34, 1.56, .64, 1);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; }
+  body { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  main { max-width: 520px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 16px 0; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: inherit; }
+  .num { font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; } }
+
+  /* Barre du haut compacte */
+  .topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding: calc(env(safe-area-inset-top) + 12px) 0 12px;
+    text-align: center; font-size: 17px; font-weight: 600; background: rgba(22, 22, 23, .72);
+    backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: .5px solid var(--sep); opacity: 0; transform: translateY(-6px); pointer-events: none;
+    transition: opacity .2s, transform .2s; }
+  .topbar.show { opacity: 1; transform: none; }
+
+  /* Grand titre */
+  .large { padding: 22px 4px 18px; }
+  .large h1 { font-size: 34px; font-weight: 700; letter-spacing: -0.025em; margin: 0; }
+  .large p { margin: 4px 0 0; color: var(--sub); font-size: 15px; }
+  .daynav { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .daynav button { width: 34px; height: 34px; border-radius: 50%; background: var(--tile); color: var(--text); font-size: 20px; line-height: 1; display: grid; place-items: center; }
+  .daynav button:disabled { opacity: .3; }
+  .daynav .back-today { width: auto; padding: 0 14px; border-radius: 17px; font-size: 14px; font-weight: 600; }
+  .past-note { color: var(--sub); font-size: 13px; margin: 0 4px 12px; }
+
+  /* Grille bento */
+  .bento { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile { background: var(--tile); border-radius: var(--r); padding: 20px; position: relative; overflow: hidden; }
+  .wide { grid-column: 1 / -1; }
+  .sq { min-height: 176px; display: flex; flex-direction: column; }
+  .eyebrow { font-size: 13px; font-weight: 600; color: var(--sub); letter-spacing: 0; margin: 0 0 4px; display: flex; justify-content: space-between; }
+  .eyebrow span { font-weight: 500; }
+
+  /* Héros */
+  .hero { padding: 24px 22px 22px; background: linear-gradient(180deg, #232325 0%, var(--tile) 100%); }
+  .hero-name { font-size: 56px; font-weight: 700; letter-spacing: -0.045em; line-height: 1; margin: 6px 0 6px; }
+  .hero-line { font-size: 17px; color: var(--sub); }
+  .hero-line b { color: var(--text); font-weight: 600; }
+  .timeline { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 26px; position: relative; }
+  .timeline::before { content: ""; position: absolute; left: 10%; right: 10%; top: 6px; height: 1px; background: var(--fill-2); }
+  .tl { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 11px; color: var(--sub); position: relative; }
+  .tl i { width: 13px; height: 13px; border-radius: 50%; background: var(--tile); box-shadow: inset 0 0 0 1.5px var(--fill-2); position: relative; overflow: hidden; }
+  .tl.ok i { background: var(--text); box-shadow: none; }
+  .tl.late i { box-shadow: inset 0 0 0 1.5px var(--text); }
+  .tl.late i::after { content: ""; position: absolute; inset: 0 50% 0 0; background: var(--text); }
+  .tl.miss i { box-shadow: inset 0 0 0 1.5px var(--sub); }
+  .tl.miss i::after { content: ""; position: absolute; left: 3px; right: 3px; top: 5.75px; height: 1.5px; background: var(--sub); }
+  .tl.next { color: var(--text); font-weight: 600; }
+  .tl.next i { box-shadow: inset 0 0 0 1.5px var(--text), 0 0 0 4px rgba(245, 245, 247, .12); }
+
+  /* Liste groupée des prières */
+  .list { margin: 8px -20px -20px; }
+  .item { display: flex; align-items: center; gap: 12px; padding: 12px 20px; min-height: 60px; position: relative; }
+  .item + .item::before { content: ""; position: absolute; top: 0; left: 20px; right: 0; height: .5px; background: var(--sep); }
+  .item .t { flex: 1; min-width: 0; }
+  .item .n { font-size: 17px; font-weight: 600; }
+  .item .n small { font-weight: 400; color: var(--sub); font-size: 15px; margin-left: 6px; }
+  .item .s { font-size: 13px; color: var(--sub); margin-top: 1px; }
+  .seg { display: grid; grid-template-columns: repeat(3, auto); background: var(--fill); border-radius: 9px; padding: 2px; flex: none; }
+  .seg button { font-size: 13px; font-weight: 500; padding: 6px 10px; border-radius: 7px; color: var(--sub); transition: all .2s; }
+  .seg button.on { background: var(--text); color: #000; font-weight: 600; box-shadow: 0 3px 8px rgba(0, 0, 0, .25); }
+
+  /* Anneaux */
+  .ring { width: 84px; height: 84px; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 11; stroke-linecap: round; }
+  .ring .bgc { stroke: var(--fill); }
+  .ring .fg { stroke: var(--text); transition: stroke-dasharray .8s var(--spring); }
+  .ring .seg7 { stroke: var(--fill-2); stroke-linecap: butt; transition: stroke .3s; }
+  .ring .seg7.on { stroke: var(--text); }
+  .ring-wrap { position: relative; width: 84px; height: 84px; margin-top: auto; }
+  .ring-wrap .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; }
+  .ring-wrap .c small { display: block; font-size: 11px; font-weight: 500; color: var(--sub); letter-spacing: 0; }
+  .round { position: absolute; right: 14px; bottom: 14px; width: 40px; height: 40px; border-radius: 50%;
+    background: var(--text); color: #000; display: grid; place-items: center; transition: transform .25s var(--spring), background .2s; }
+  .round:active { transform: scale(.88); }
+  .round.done { background: var(--fill); color: var(--text); }
+  .round[hidden] { display: none; }
+  .round svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Salawat */
+  .press { text-align: left; transition: transform .2s var(--spring), background .2s; user-select: none; -webkit-user-select: none; }
+  .press:active { transform: scale(.96); background: #232325; }
+  .press .count { font-size: 56px; font-weight: 700; letter-spacing: -0.05em; line-height: 1; margin-top: auto; }
+  .press .hint { font-size: 13px; color: var(--sub); margin-top: 6px; }
+  .mini { position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 50%;
+    background: var(--fill); color: var(--sub); display: grid; place-items: center; }
+  .mini svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Interrupteur iOS */
+  .switch { width: 51px; height: 31px; border-radius: 99px; background: var(--fill-2); position: relative; flex: none; transition: background .25s; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+    background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); transition: transform .3s var(--spring), background .25s; }
+  .switch.on { background: var(--text); }
+  .switch.on::after { transform: translateX(20px); background: #000; }
+  .sadaqa-top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .big-word { font-size: 22px; white-space: nowrap; font-weight: 700; letter-spacing: -0.03em; margin-top: auto; }
+  .field { width: 100%; margin-top: 10px; background: var(--fill); border: 0; border-radius: 12px; padding: 10px 12px;
+    color: var(--text); font: inherit; font-size: 15px; }
+  .field::placeholder { color: #a1a1a6; }
+  .field:focus { outline: none; box-shadow: 0 0 0 2px var(--sub); }
+
+  /* Bilan */
+  .toggle-row { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 12px 20px; min-height: 56px; position: relative; font-size: 16px; }
+  .toggle-row + .toggle-row::before { content: ""; position: absolute; top: 0; left: 20px; right: 0; height: .5px; background: var(--sep); }
+  .toggle-row span:first-child { flex: 1; }
+
+  /* Journal */
+  .moods { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--fill); border-radius: 10px; padding: 2px; margin-top: 12px; }
+  .moods button { padding: 8px 0; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--sub); transition: all .2s; }
+  .moods button.on { background: var(--text); color: #000; font-weight: 700; }
+  .legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--sub); margin: 6px 4px 0; }
+  textarea.field { margin-top: 14px; min-height: 84px; resize: none; line-height: 1.4; padding: 12px 14px; }
+
+  .quote { display: block; width: 100%; text-align: center; padding: 40px 18px 12px; user-select: none; -webkit-user-select: none; }
+  .quote .q { font-size: 21px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; color: var(--text); transition: opacity .25s; }
+  .quote .src { display: block; margin-top: 12px; font-size: 13px; color: var(--sub); }
+  .quote .more { display: block; margin-top: 18px; font-size: 12px; color: var(--sub); }
+
+  /* Barre d'onglets */
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; justify-content: space-around;
+    padding: 8px 8px calc(6px + env(safe-area-inset-bottom)); background: rgba(22, 22, 23, .72);
+    backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-top: .5px solid var(--sep); }
+  nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--sub);
+    text-decoration: none; font-size: 11px; font-weight: 500; letter-spacing: 0; }
+  nav a.on { color: var(--text); }
+  nav svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  nav a.on svg { stroke-width: 2; }
+
+  /* Vues */
+  .view[hidden] { display: none; }
+  .soon { text-align: center; color: var(--sub); padding: 80px 20px; font-size: 15px; }
+
+  /* Onglet Coran : accueil */
+  .prog { display: flex; align-items: center; gap: 18px; }
+  .prog .ring-wrap { margin: 0; flex: none; }
+  .prog-t { flex: 1; min-width: 0; }
+  .prog-t .big-word { font-size: 28px; }
+  .prog-t p { margin: 2px 0 12px; color: var(--sub); font-size: 14px; }
+  .pill { display: inline-block; background: var(--text); color: #000; font-weight: 600; font-size: 15px;
+    padding: 10px 18px; border-radius: 99px; transition: transform .2s var(--spring); }
+  .pill:active { transform: scale(.95); }
+  .pill.ghost { background: var(--fill); color: var(--text); }
+  .pill[disabled] { opacity: .5; }
+  .goto { display: flex; gap: 10px; margin-top: 10px; }
+  .goto .field { margin: 0; flex: 1; }
+  .sura { width: 100%; text-align: left; }
+  .sura .no { width: 30px; height: 30px; border-radius: 50%; background: var(--fill); font-size: 13px; font-weight: 600;
+    display: grid; place-items: center; flex: none; color: var(--sub); }
+  .sura.done .no { background: var(--text); color: #000; }
+  .sura .ar { font-family: "Geeza Pro", "Noto Naskh Arabic", serif; font-size: 19px; color: var(--text); flex: none; }
+  .dl-status { font-size: 13px; color: var(--sub); margin-top: 10px; min-height: 18px; }
+
+  /* Lecteur */
+  .rbar { position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+    background: rgba(0, 0, 0, .78); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: .5px solid var(--sep); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .rbar .back { font-size: 17px; display: flex; align-items: center; gap: 2px; }
+  .rbar .back svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .rbar .where { font-size: 15px; font-weight: 600; text-align: right; }
+  .rbar .where small { display: block; font-size: 12px; color: var(--sub); font-weight: 500; }
+  .mode { margin: 14px 0 4px; }
+  .mode.moods { grid-template-columns: repeat(3, 1fr); }
+  .page { padding: 8px 2px 0; }
+  .sura-head { text-align: center; margin: 26px 0 10px; padding: 18px 12px; border-radius: 20px; background: var(--tile); }
+  .sura-head .ar { font-family: "Geeza Pro", "Noto Naskh Arabic", serif; font-size: 26px; }
+  .sura-head .lat { font-size: 13px; color: var(--sub); margin-top: 4px; }
+  .bism { text-align: center; font-family: "Geeza Pro", "Noto Naskh Arabic", serif; font-size: 24px; margin: 14px 0 4px; }
+  .ayah { padding: 18px 0; border-bottom: .5px solid var(--sep); }
+  .ayah .a { direction: rtl; text-align: right; font-family: "Geeza Pro", "Noto Naskh Arabic", "Amiri", serif;
+    font-size: 27px; line-height: 2; }
+  .ayah .an { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 6px; margin: 0 4px;
+    border-radius: 99px; box-shadow: inset 0 0 0 1px var(--fill-2); font-size: 14px; color: var(--sub); vertical-align: middle; line-height: 1; }
+  .ayah .f { font-size: 16px; line-height: 1.5; color: #d2d2d7; margin-top: 8px; }
+  .ayah .f b { color: var(--sub); font-weight: 600; font-size: 13px; margin-left: 6px; }
+  .page.m-ar .f, .page.m-fr .a { display: none; }
+  .page.m-fr .f { margin-top: 0; color: var(--text); font-size: 17px; }
+  .rfoot { display: flex; align-items: center; gap: 10px; padding: 24px 0 8px; }
+  .rfoot .nav-b { width: 50px; height: 50px; border-radius: 50%; background: var(--fill); display: grid; place-items: center; flex: none; }
+  .rfoot .nav-b svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .rfoot .nav-b[disabled] { opacity: .3; }
+  .read-btn { flex: 1; height: 50px; border-radius: 99px; background: var(--text); color: #000; font-weight: 600; font-size: 17px;
+    transition: transform .2s var(--spring), background .2s; }
+  .read-btn:active { transform: scale(.97); }
+  .read-btn.done { background: var(--fill); color: var(--text); }
+  /* Signification d'un verset */
+  .mean-btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; font-weight: 600;
+    color: var(--text); background: var(--fill); padding: 6px 12px; border-radius: 99px; }
+  .mean-btn svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .mean-btn.open { background: var(--text); color: #000; }
+  .mean { margin-top: 12px; background: var(--tile); border-radius: 18px; padding: 16px; font-size: 15px; line-height: 1.55; color: #e8e8ed; }
+  .mean p { margin: 0 0 10px; }
+  .mean .wait { color: var(--sub); }
+  .mean .note { font-size: 12px; color: var(--sub); margin: 6px 0 0; line-height: 1.4; }
+  .mean .retry { margin-top: 8px; }
+  .page.m-ar .mean { display: none; }
+
+  /* Réglages */
+  .set-text { font-size: 15px; color: #d2d2d7; margin: 4px 0 14px; line-height: 1.45; }
+  .set-text a { color: var(--text); }
+  .row-btns { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .key-state { font-size: 13px; color: var(--sub); margin-top: 10px; }
+
+  .credit { font-size: 12px; color: var(--sub); text-align: center; padding: 14px 0 0; }
+  /* Sport */
+  .seg.s4 { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 16px; }
+  .seg.s4 button { padding: 8px 4px; }
+  .sp-list { display: grid; gap: 12px; }
+  .ex-n { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+  .ex-t { font-size: 13px; color: var(--sub); margin-top: 2px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .badges:empty { display: none; }
+  .badges span { font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; background: var(--fill); color: var(--sub); }
+  .badges .hi { background: var(--text); color: #000; }
+  .set { display: grid; grid-template-columns: 18px 1fr auto 1fr auto 40px; align-items: center; gap: 8px; margin-top: 10px; }
+  .set.no-kg { grid-template-columns: 18px 1fr auto 40px; }
+  .set .sn { color: var(--sub); font-size: 13px; font-weight: 600; text-align: center; }
+  .set .field { margin: 0; text-align: center; font-size: 17px; padding: 10px 4px; min-width: 0; }
+  .set .u { font-size: 13px; color: var(--sub); }
+  .chk { width: 40px; height: 40px; border-radius: 50%; background: var(--fill); color: var(--sub); display: grid; place-items: center; transition: all .2s; }
+  .chk svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .chk.on { background: var(--text); color: #000; }
+  .chk:active { transform: scale(.9); }
+  .ex-note { font-size: 13px; color: var(--sub); margin: 10px 0 0; }
+  .banner { background: var(--tile); border-radius: 18px; padding: 14px 16px; font-size: 15px; line-height: 1.45; color: #e8e8ed; }
+  .banner b { display: block; margin-bottom: 2px; color: var(--text); }
+  .sp-rules { font-size: 13px; color: var(--sub); line-height: 1.5; margin: 4px 4px 0; }
+  .sp-done { width: 100%; padding: 14px; font-size: 17px; text-align: center; }
+  .sp-h { margin: 28px 4px 8px; }
+  #spHist { display: grid; gap: 8px; }
+  #spHist .eyebrow { margin: 18px 4px 0; }
+  #spHist .eyebrow:first-child { margin-top: 0; }
+  .sp-cal { margin-bottom: 20px; }
+  .sp-cal .eyebrow { align-items: center; }
+  .sp-cal-nav { display: flex; align-items: center; gap: 4px; color: var(--text); font-size: 15px; font-weight: 600; }
+  .sp-cal-nav button { background: none; border: 0; color: var(--text); font-size: 22px; width: 34px; height: 30px; cursor: pointer; }
+  .sp-cal-nav button[disabled] { opacity: .25; }
+  .sp-cal .bi-cal span.on { cursor: pointer; }
+  .sp-w-btn { margin-top: 8px; }
+  .w-in { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+  .w-in .field { margin: 0; flex: 1; font-size: 22px; font-weight: 600; text-align: center; padding: 10px; }
+  .w-in .pill { flex-shrink: 0; padding: 12px 18px; }
+  .w-chart { margin-top: 8px; }
+  .w-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .w-stats div { font-size: 12px; color: var(--sub); }
+  .w-stats b { display: block; font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .w-chart svg { width: 100%; height: 160px; display: block; overflow: visible; }
+  .w-chart text { fill: var(--sub); font-size: 10px; font-family: inherit; }
+  #wList { display: grid; gap: 1px; border-radius: 18px; overflow: hidden; }
+  .w-row { display: flex; justify-content: space-between; align-items: center; background: var(--tile); padding: 13px 16px; font-size: 15px; border: 0; color: var(--text); font: inherit; width: 100%; text-align: left; cursor: pointer; }
+  .w-row span:first-child { color: var(--sub); }
+  .w-row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .w-row small { color: var(--sub); font-size: 13px; margin-left: 8px; font-variant-numeric: tabular-nums; }
+  .hist.flash { box-shadow: inset 0 0 0 1.5px var(--text); }
+  .sp-arch-btn { width: 100%; margin-top: 28px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .sp-arch-btn b { display: block; font-size: 17px; }
+  .sp-arch-btn small { color: var(--sub); font-size: 13px; }
+  .sp-arch-btn .chev { color: var(--sub); font-size: 24px; }
+  .sp-arch-btn:active { transform: scale(.98); }
+  .sp-back { background: none; border: 0; color: var(--text); font: inherit; font-size: 17px; padding: 16px 4px 0; cursor: pointer; }
+  .h-tot { color: var(--sub); font-size: 13px; padding-top: 12px; }
+  .hist { padding: 14px 16px; }
+  .hist summary { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; list-style: none; cursor: pointer; font-size: 15px; }
+  .hist summary::-webkit-details-marker { display: none; }
+  .hist summary span { color: var(--sub); font-size: 13px; }
+  .h-row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding-top: 10px; }
+  .h-row span:first-child { color: var(--sub); }
+  .rest-bar { position: fixed; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 70px); z-index: 11; max-width: 560px; margin: 0 auto;
+    background: rgba(44, 44, 46, .92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 18px;
+    padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; font-size: 17px; overflow: hidden; }
+  .rest-bar[hidden] { display: none; }
+  .rest-bar b { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .rest-fill { position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--text); transform-origin: left; }
+  .sp-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .sp-go { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .sp-go.run { background: #30d158; }
+
+  /* Bilan */
+  .bi-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; }
+  .bi-bar .seg { grid-template-columns: 1fr 1fr; flex: 1; }
+  .bi-nav { width: 36px; height: 32px; border-radius: 9px; background: var(--fill); font-size: 20px; line-height: 1; flex: none; }
+  .bi-nav:disabled { opacity: .3; cursor: default; }
+  .bi-big { font-size: 40px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+  .bi-big small { font-size: 17px; font-weight: 500; color: var(--sub); letter-spacing: 0; margin-left: 4px; }
+  .bi-sub { font-size: 15px; color: var(--sub); margin: 0; }
+  .bi-sub b { color: var(--text); font-weight: 600; }
+  .bi-empty { color: var(--sub); font-size: 15px; margin: 10px 0 0; }
+  .bi-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 14px; }
+  .bi-cal span { aspect-ratio: 1; border-radius: 8px; background: var(--fill); font-size: 11px; display: grid; place-items: center; color: var(--sub); font-variant-numeric: tabular-nums; }
+  .bi-cal span.h { background: none; aspect-ratio: auto; padding-bottom: 2px; }
+  .bi-cal span.x { background: none; }
+  .bi-cal span.fut { opacity: .35; }
+  .bi-cal span.today { box-shadow: inset 0 0 0 1.5px var(--text); }
+  #biBody .bi-cal span[data-k] { cursor: pointer; }
+  #biBody .bi-cal span[data-k]:active { transform: scale(.92); }
+  .bi-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .bi-stats b { display: block; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .bi-stats span { font-size: 12px; color: var(--sub); }
+  .bi-ex { display: grid; grid-template-columns: 1fr 84px 78px; align-items: center; gap: 10px; padding: 12px 0; position: relative; }
+  .bi-ex + .bi-ex::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: .5px; background: var(--sep); }
+  .bi-ex .n { font-size: 15px; }
+  .bi-ex .n small { display: block; font-size: 12px; color: var(--sub); }
+  .bi-ex svg { width: 84px; height: 28px; overflow: visible; }
+  .bi-ex polyline { fill: none; stroke: var(--text); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+  .bi-ex circle { fill: var(--text); }
+  .bi-ex .v { font-size: 14px; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="topbar" id="topbar">Aujourd’hui</div>
+
+<main>
+<div class="view" id="view-today" data-title="Aujourd’hui">
+  <header class="large" id="large">
+    <div class="daynav">
+      <button id="dPrev" aria-label="Jour précédent">‹</button>
+      <button id="dNext" aria-label="Jour suivant" disabled>›</button>
+      <button class="back-today" id="dToday" hidden>Revenir à aujourd’hui</button>
+    </div>
+    <h1 id="dayTitle">Aujourd’hui</h1>
+    <p><span id="greg"></span> · <span id="hijri"></span></p>
+  </header>
+
+  <p class="past-note" id="pastNote" hidden>Tu complètes un jour passé. Tout ce que tu coches ici est enregistré pour ce jour-là.</p>
+  <div class="bento">
+    <!-- Prochaine prière -->
+    <section class="tile wide hero" id="heroTile">
+      <p class="eyebrow">Prochaine prière <span>Paris · exemple</span></p>
+      <div class="hero-name" id="nextName">—</div>
+      <div class="hero-line num"><b id="nextTime">--:--</b> · <span id="nextCount"></span></div>
+      <div class="timeline" id="timeline"></div>
+    </section>
+
+    <!-- Prières -->
+    <section class="tile wide">
+      <p class="eyebrow">Prières <span id="prayerSum"></span></p>
+      <div class="list" id="prayers"></div>
+    </section>
+
+    <!-- Coran -->
+    <section class="tile sq" id="qTile">
+      <p class="eyebrow">Coran</p>
+      <div style="font-size:13px;color:var(--sub)" class="num" id="qSub"></div>
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 100 100"><circle class="bgc" cx="50" cy="50" r="42"/><circle class="fg" id="qRing" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="0 100"/></svg>
+        <div class="c num" id="qPage"></div>
+      </div>
+      <span class="round done" id="qDone" hidden aria-label="Lecture du jour faite"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+    </section>
+
+    <!-- Salawat -->
+    <button class="tile sq press" id="tap">
+      <p class="eyebrow">Salawat ﷺ</p>
+      <span class="count num" id="tapN">0</span>
+      <span class="hint">Toucher pour compter</span>
+      <span class="mini" id="tapReset" role="button" aria-label="Remettre à zéro"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span>
+    </button>
+
+    <!-- Aumône -->
+    <section class="tile sq">
+      <div class="sadaqa-top"><p class="eyebrow">Aumône</p><button class="switch" id="sadaqa" aria-label="Aumône du jour"></button></div>
+      <div class="big-word" id="sadaqaWord">Pas encore</div>
+      <input class="field num" id="sadaqaAmt" type="number" inputmode="decimal" placeholder="Montant €">
+    </section>
+
+    <!-- Défi -->
+    <section class="tile sq">
+      <p class="eyebrow">Défi 7 jours</p>
+      <div style="font-size:13px;color:var(--sub)">On reprend simplement.</div>
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 100 100" id="chalRing"></svg>
+        <div class="c num" id="chalCount"></div>
+      </div>
+    </section>
+
+    <!-- Sport -->
+    <section class="tile wide" id="sTile">
+      <p class="eyebrow">Sport <span id="sWeek"></span></p>
+      <div class="big-word" id="sWord"></div>
+      <div style="font-size:13px;color:var(--sub);margin-top:2px" id="sSub"></div>
+    </section>
+
+    <!-- Bilan du soir -->
+    <section class="tile wide">
+      <p class="eyebrow">Bilan du soir <span>privé</span></p>
+      <div class="list" id="evening"></div>
+    </section>
+
+    <!-- Journal -->
+    <section class="tile wide">
+      <p class="eyebrow">Journal</p>
+      <div class="moods" id="moods"></div>
+      <div class="legend"><span>Difficile</span><span>Serein</span></div>
+      <textarea class="field" id="journal" placeholder="Ce qui a changé, une gratitude…"></textarea>
+    </section>
+  </div>
+
+  <div class="quote">
+    <span class="q" id="quoteText"></span>
+    <span class="src" id="quoteSrc"></span>
+  </div>
+</div>
+
+<!-- Onglet Coran -->
+<div class="view" id="view-coran" data-title="Coran" hidden>
+  <div id="cHome">
+    <header class="large">
+      <h1>Coran</h1>
+      <p>Arabe et traduction française</p>
+    </header>
+    <div class="bento">
+      <section class="tile wide">
+        <div class="prog">
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 100 100"><circle class="bgc" cx="50" cy="50" r="42"/><circle class="fg" id="cRing" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="0 100"/></svg>
+            <div class="c num" id="cPct"></div>
+          </div>
+          <div class="prog-t">
+            <div class="big-word num" id="cCount"></div>
+            <p>pages lues sur 604</p>
+            <button class="pill" id="cResume"></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="tile wide" id="cDownload" hidden>
+        <p class="eyebrow">Lire hors ligne</p>
+        <p style="margin:4px 0 14px;font-size:15px;color:#d2d2d7">Le texte arabe et la traduction française (Hamidullah) sont téléchargés une seule fois sur ton téléphone, puis tout marche sans connexion.</p>
+        <button class="pill" id="cDlBtn">Télécharger le Coran · 4 Mo</button>
+        <div class="dl-status" id="cDlStatus"></div>
+      </section>
+
+      <section class="tile wide" id="cGotoTile">
+        <p class="eyebrow">Aller à la page</p>
+        <div class="goto">
+          <input class="field num" id="cGoto" type="number" inputmode="numeric" min="1" max="604" placeholder="1 à 604">
+          <button class="pill ghost" id="cGoBtn">Ouvrir</button>
+        </div>
+      </section>
+
+      <section class="tile wide" id="cSuraTile">
+        <p class="eyebrow">Sourates <span id="cSuraCount"></span></p>
+        <div class="list" id="cSuras"></div>
+      </section>
+    </div>
+  </div>
+
+  <div id="cReader" hidden>
+    <div class="rbar">
+      <button class="back" id="rBack"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Sommaire</button>
+      <div class="where num" id="rWhere"></div>
+    </div>
+    <div class="moods mode" id="rMode">
+      <button data-m="ar">Arabe</button><button data-m="both">Les deux</button><button data-m="fr">Français</button>
+    </div>
+    <div class="page" id="rPage"></div>
+    <div class="rfoot">
+      <button class="nav-b" id="rPrev" aria-label="Page précédente"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="read-btn" id="rRead">Page lue</button>
+      <button class="nav-b" id="rNext" aria-label="Page suivante"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <p class="credit">Texte arabe : Tanzil · Traduction : M. Hamidullah · via alquran.cloud</p>
+  </div>
+</div>
+
+<!-- Onglet Réglages -->
+<div class="view" id="view-settings" data-title="Réglages" hidden>
+  <header class="large"><h1>Réglages</h1></header>
+  <div class="bento">
+    <section class="tile wide">
+      <p class="eyebrow">Explications des versets</p>
+      <p class="set-text">Le bouton « Signification » utilise Claude (Anthropic) pour expliquer un verset en français simple, d’après le Tafsir al-Muyassar. Il faut ta propre clé API : environ 1 centime par verset, une seule fois par verset. La clé reste uniquement dans ce téléphone.</p>
+      <input class="field" id="keyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Colle ta clé (sk-ant-…)">
+      <div class="row-btns">
+        <button class="pill" id="keySave">Enregistrer</button>
+        <button class="pill ghost" id="keyDel">Supprimer la clé</button>
+      </div>
+      <div class="key-state" id="keyState"></div>
+      <p class="set-text" style="margin-top:14px">Créer une clé : <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>. Conseil : fixe un plafond de dépenses mensuel bas.</p>
+    </section>
+    <section class="tile wide">
+      <p class="eyebrow">Importer des explications <span id="impCount"></span></p>
+      <p class="set-text">Colle ici le bloc de code que Claude t’a donné (format <code>{"2:3": "…"}</code>). Tu peux coller plusieurs fois, sourate par sourate : les explications s’ajoutent.</p>
+      <textarea class="field" id="impText" rows="5" autocapitalize="off" spellcheck="false" placeholder='{"1:1": "…", "1:2": "…"}'></textarea>
+      <div class="row-btns"><button class="pill" id="impBtn">Importer</button></div>
+      <div class="key-state" id="impState"></div>
+    </section>
+    <section class="tile wide">
+      <p class="eyebrow">Sauvegarde <span id="bkLast"></span></p>
+      <p class="set-text">Tes données (prières, Coran, sport, poids, journal…) restent uniquement dans ce téléphone. Exporte-les de temps en temps dans Fichiers ou iCloud Drive : en cas de changement de téléphone, tu les réimportes ici. La clé API n’est jamais incluse.</p>
+      <div class="row-btns">
+        <button class="pill" id="bkExport">Exporter</button>
+        <button class="pill ghost" id="bkImport">Importer une sauvegarde</button>
+      </div>
+      <input type="file" id="bkFile" accept="application/json,.json" hidden>
+      <div class="key-state" id="bkState"></div>
+      <p class="set-text" id="bkPersist" style="margin-top:14px"></p>
+    </section>
+  </div>
+</div>
+
+<div class="view" id="view-sport" data-title="Sport" hidden>
+  <div id="spMain">
+  <header class="large sp-head"><div><h1>Sport</h1><p id="spWeek"></p></div><button class="pill sp-go" id="spGo" hidden></button></header>
+  <div class="seg s4" id="spSeg"></div>
+  <div class="sp-list" id="spBody"></div>
+  <button class="tile sp-arch-btn" id="spArchBtn"><span><b>Archives</b><small id="spArchN"></small></span><span class="chev">›</span></button>
+  <button class="tile sp-arch-btn sp-w-btn" id="spWBtn"><span><b>Poids</b><small id="spWN"></small></span><span class="chev">›</span></button>
+  </div>
+  <div id="spW" hidden>
+    <button class="sp-back" data-back>‹ Sport</button>
+    <header class="large"><h1>Poids</h1><p id="spWSub"></p></header>
+    <div class="tile wide">
+      <p class="eyebrow">Pesée du jour</p>
+      <div class="w-in"><input class="field num" id="wIn" type="text" inputmode="decimal" autocomplete="off" placeholder="kg" aria-label="Poids en kg"><button class="pill" id="wSave">Enregistrer</button></div>
+      <p class="bi-empty">Pèse-toi le matin, à jeun, après être passé aux toilettes : c’est la mesure la plus fiable.</p>
+    </div>
+    <div class="tile wide w-chart" id="wChart"></div>
+    <p class="eyebrow sp-h">Pesées</p>
+    <div id="wList"></div>
+  </div>
+  <div id="spArch" hidden>
+    <button class="sp-back" data-back>‹ Sport</button>
+    <header class="large"><h1>Archives</h1><p id="spArchSub"></p></header>
+    <div class="tile wide sp-cal" id="spCal"></div>
+    <div id="spHist"></div>
+  </div>
+</div>
+
+<div class="view" id="view-bilan" data-title="Bilan" hidden>
+  <header class="large"><h1>Bilan</h1><p id="biRange"></p></header>
+  <div class="bi-bar">
+    <button class="bi-nav" id="biPrev" aria-label="Période précédente">‹</button>
+    <div class="seg" id="biSeg"><button data-m="week">Semaine</button><button data-m="month">Mois</button></div>
+    <button class="bi-nav" id="biNext" aria-label="Période suivante">›</button>
+  </div>
+  <div class="bento" id="biBody"></div>
+</div>
+
+<div class="view" id="view-soon" data-title="" hidden>
+  <header class="large"><h1 id="soonTitle"></h1></header>
+  <p class="soon">Bientôt.</p>
+</div>
+</main>
+<button class="rest-bar" id="restBar" hidden aria-label="Arrêter le minuteur de repos"><span>Repos</span><b id="restT"></b><i class="rest-fill" id="restFill"></i></button>
+
+<nav id="tabs">
+  <a href="#" data-view="today" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>Aujourd’hui</a>
+  <a href="#" data-view="coran"><svg viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5V20"/></svg>Coran</a>
+  <a href="#" data-view="sport"><svg viewBox="0 0 24 24"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg>Sport</a>
+  <a href="#" data-view="bilan"><svg viewBox="0 0 24 24"><rect x="4" y="12" width="3.5" height="8" rx="1"/><rect x="10.25" y="7" width="3.5" height="13" rx="1"/><rect x="16.5" y="3.5" width="3.5" height="16.5" rx="1"/></svg>Bilan</a>
+  <a href="#" data-view="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Réglages</a>
+</nav>
+
+<script>
+// Maquette : horaires d'exemple fixes. Le vrai calcul (ville + méthode) viendra à l'étape suivante.
+const PRAYERS = [
+  { id: "fajr",    fr: "Fajr",    ar: "الفجر",  time: "06:51" },
+  { id: "dhuhr",   fr: "Dhuhr",   ar: "الظهر",  time: "12:48" },
+  { id: "asr",     fr: "Asr",     ar: "العصر",  time: "14:55" },
+  { id: "maghrib", fr: "Maghrib", ar: "المغرب", time: "16:55" },
+  { id: "isha",    fr: "Isha",    ar: "العشاء", time: "18:42" },
+];
+const STATES = [["ok", "Fait"], ["late", "Retard"], ["miss", "Manqué"]];
+const EVENING = ["J’ai baissé le regard", "Je n’ai pas menti", "Je n’ai rien pris qui ne m’appartient pas", "Je n’ai pas écouté ce qui n’est pas bien"];
+
+// Date locale du téléphone (AAAA-MM-JJ), pour que la journée change à minuit chez toi.
+const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const today = new Date();
+const key = dkey(today);
+const store = JSON.parse(localStorage.getItem("chemin") || "{}");
+store.days ??= {};
+store.quranPage ??= 1;
+store.quranMode ??= "both";
+// Pages cochées. Reprise de l'ancien marque-page : les pages avant lui comptent comme lues.
+store.quranRead ??= Array.from({ length: store.quranPage - 1 }, (_, i) => i + 1);
+// Jour affiché sur l'accueil : aujourd'hui par défaut, ou un jour passé pour compléter un oubli.
+const newDay = () => ({ prayers: {}, evening: [], sadaqa: false, amount: "", salawat: 0, mood: null, journal: "", quranDone: false });
+let viewDate = new Date(today), day;
+function loadDay() {
+  day = store.days[dkey(viewDate)] ??= newDay();
+  day.quranPages ??= day.quranDone && store.quranPage > 1 ? [store.quranPage - 1] : [];
+}
+loadDay();
+const save = () => localStorage.setItem("chemin", JSON.stringify(store));
+const $ = id => document.getElementById(id);
+const buzz = () => navigator.vibrate?.(8);
+
+// Barre du haut : apparaît quand on fait défiler.
+let currentView = "today";
+const topbar = $("topbar");
+addEventListener("scroll", () => topbar.classList.toggle("show", scrollY > 56 && !($("cReader").hidden === false && currentView === "coran")), { passive: true });
+
+// Dates
+function renderDate() {
+  $("greg").textContent = viewDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  try { $("hijri").textContent = viewDate.toLocaleDateString("fr-FR-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).replace(" AH", ""); } catch {}
+}
+renderDate();
+
+// Prochaine prière
+const toMin = t => { const [a, b] = t.split(":").map(Number); return a * 60 + b; };
+let nextId = null;
+function renderNext() {
+  const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+  let next = PRAYERS.find(p => toMin(p.time) > mins);
+  const diff = next ? toMin(next.time) - mins : 1440 - mins + toMin(PRAYERS[0].time);
+  next ??= PRAYERS[0];
+  nextId = next.id;
+  $("nextName").textContent = next.fr;
+  $("nextTime").textContent = next.time;
+  const h = Math.floor(diff / 60), m = diff % 60;
+  $("nextCount").textContent = h ? `dans ${h} h ${String(m).padStart(2, "0")}` : `dans ${m} min`;
+}
+
+// Prières : frise du héros + liste avec sélecteur segmenté.
+function renderPrayers() {
+  $("timeline").innerHTML = PRAYERS.map(p =>
+    `<div class="tl ${day.prayers[p.id] || ""} ${p.id === nextId ? "next" : ""}"><i></i>${p.fr}</div>`).join("");
+  $("prayers").innerHTML = PRAYERS.map(p => `
+    <div class="item">
+      <div class="t"><div class="n">${p.fr}<small>${p.ar}</small></div><div class="s num">${p.time}</div></div>
+      <div class="seg">${STATES.map(([v, l]) =>
+        `<button data-p="${p.id}" data-v="${v}" class="${day.prayers[p.id] === v ? "on" : ""}">${l}</button>`).join("")}</div>
+    </div>`).join("");
+  const n = Object.values(day.prayers).filter(v => v === "ok" || v === "late").length;
+  $("prayerSum").textContent = `${n} sur 5`;
+}
+$("prayers").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const { p, v } = b.dataset;
+  if (day.prayers[p] === v) delete day.prayers[p]; else day.prayers[p] = v;
+  buzz(); save(); renderPrayers(); renderDays();
+};
+
+// Coran : progression partagée entre l'écran Aujourd'hui et l'onglet Coran.
+const readSet = new Set(store.quranRead);
+const firstUnread = () => { for (let p = 1; p <= 604; p++) if (!readSet.has(p)) return p; return 604; };
+store.quranPage = firstUnread();
+function setRead(p, on) {
+  if (on) readSet.add(p); else readSet.delete(p);
+  store.quranRead = [...readSet].sort((a, b) => a - b);
+  day.quranPages = day.quranPages.filter(x => x !== p);
+  if (on) day.quranPages.push(p);
+  day.quranDone = day.quranPages.length > 0;
+  store.quranPage = firstUnread();
+  buzz(); save(); renderQuran(); renderDays(); renderCoranHome();
+}
+// Juz approximatif (1 juz ≈ 20 pages) quand le texte n'est pas encore téléchargé.
+const juzOf = p => p <= 21 ? 1 : Math.min(30, Math.floor((p - 22) / 20) + 2);
+const juzStart = j => j === 1 ? 1 : 22 + (j - 2) * 20;
+// Tuile de l'accueil : pages lues sur 604, validée dès qu'une page est cochée aujourd'hui.
+function renderQuran() {
+  const total = readSet.size, pct = total / 604 * 100, n = day.quranPages.length;
+  $("qRing").setAttribute("stroke-dasharray", `${pct} 100`);
+  $("qRing").style.opacity = total ? 1 : 0;
+  $("qPage").innerHTML = `${total}<small>/ 604</small>`;
+  const when = dkey(viewDate) === key ? "aujourd’hui" : "ce jour-là";
+  $("qSub").textContent = n ? `${n} page${n > 1 ? "s" : ""} ${when}` : `Pas encore ${when}`;
+  $("qDone").hidden = !n;
+}
+$("qTile").onclick = () => { showView("coran"); openReader(store.quranPage); };
+
+// Salawat
+$("tap").onclick = e => {
+  if (e.target.closest("#tapReset")) { day.salawat = 0; }
+  else { day.salawat++; buzz(); }
+  $("tapN").textContent = day.salawat; save();
+};
+
+// Aumône
+function renderSadaqa() {
+  $("sadaqa").classList.toggle("on", day.sadaqa);
+  $("sadaqaWord").textContent = day.sadaqa ? (day.amount ? `${day.amount} €` : "Donnée") : "Pas encore";
+}
+$("sadaqa").onclick = () => { day.sadaqa = !day.sadaqa; buzz(); save(); renderSadaqa(); };
+$("sadaqaAmt").oninput = e => { day.amount = e.target.value; if (day.amount) day.sadaqa = true; save(); renderSadaqa(); };
+
+// Bilan du soir
+function renderEvening() {
+  $("evening").innerHTML = EVENING.map((t, i) =>
+    `<button class="toggle-row" data-i="${i}"><span>${t}</span><span class="switch ${day.evening[i] ? "on" : ""}"></span></button>`).join("");
+}
+$("evening").onclick = e => { const r = e.target.closest(".toggle-row"); if (!r) return; const i = r.dataset.i;
+  day.evening[i] = !day.evening[i]; r.lastElementChild.classList.toggle("on", day.evening[i]); buzz(); save(); };
+
+// Humeur et journal
+function renderMoods() {
+  $("moods").innerHTML = [1, 2, 3, 4, 5].map(n => `<button data-n="${n}" class="${day.mood === n ? "on" : ""}">${n}</button>`).join("");
+}
+$("moods").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  const n = +b.dataset.n; day.mood = day.mood === n ? null : n; buzz(); save(); renderMoods(); };
+$("journal").oninput = e => { day.journal = e.target.value; save(); };
+
+// Défi de 7 jours : un jour compte s'il y a au moins une prière faite ou la page de Coran lue.
+function renderDays() {
+  let done = 0, arcs = "";
+  const seg = 100 / 7;
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today); d.setDate(d.getDate() - i);
+    const s = store.days[dkey(d)];
+    const ok = s && (Object.values(s.prayers).some(v => v === "ok" || v === "late") || s.quranDone);
+    if (ok) done++;
+    const idx = 6 - i;
+    arcs += `<circle class="seg7 ${ok ? "on" : ""}" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${seg - 2.4} ${100 - seg + 2.4}" stroke-dashoffset="${-idx * seg - 1.2}"/>`;
+  }
+  $("chalRing").innerHTML = arcs;
+  $("chalCount").innerHTML = `${done}<small>sur 7</small>`;
+}
+
+// Citation du jour : versets (traduction du sens) et hadiths authentiques, avec leur source.
+const QUOTES = [
+  ["Certes, avec la difficulté vient la facilité.", "Coran, 94:5-6"],
+  ["Allah n’impose à aucune âme une charge supérieure à sa capacité.", "Coran, 2:286"],
+  ["Les œuvres les plus aimées d’Allah sont les plus régulières, même si elles sont peu nombreuses.", "Rapporté par al-Bukhari et Muslim"],
+  ["Les actes ne valent que par les intentions.", "Rapporté par al-Bukhari et Muslim"],
+  ["Ne désespérez pas de la miséricorde d’Allah.", "Coran, 39:53"],
+  ["Souvenez-vous de Moi, Je Me souviendrai de vous.", "Coran, 2:152"],
+  ["C’est par le rappel d’Allah que les cœurs s’apaisent.", "Coran, 13:28"],
+  ["Le fort n’est pas celui qui terrasse les autres, mais celui qui se maîtrise dans la colère.", "Rapporté par al-Bukhari et Muslim"],
+  ["Ton sourire à ton frère est une aumône.", "Rapporté par at-Tirmidhi"],
+  ["Allah ne change pas l’état d’un peuple tant qu’ils ne changent pas ce qui est en eux-mêmes.", "Coran, 13:11"],
+  ["Cherchez secours dans l’endurance et la prière.", "Coran, 2:45"],
+  ["Attache-toi à ce qui t’est utile, demande l’aide d’Allah et ne baisse pas les bras.", "Rapporté par Muslim"],
+  ["Celui qui emprunte un chemin pour chercher la science, Allah lui facilite un chemin vers le Paradis.", "Rapporté par Muslim"],
+  ["Allah est avec ceux qui sont endurants.", "Coran, 2:153"],
+  ["Quiconque craint Allah, Il lui donnera une issue.", "Coran, 65:2"],
+  ["Tous les fils d’Adam commettent des fautes, et les meilleurs d’entre eux sont ceux qui se repentent.", "Rapporté par at-Tirmidhi"],
+  ["Profite de cinq choses avant cinq autres : ta jeunesse, ta santé, ta richesse, ton temps libre et ta vie.", "Rapporté par al-Hakim"],
+];
+// Une citation par jour : même citation toute la journée, la suivante à minuit.
+function renderQuote() {
+  const dayOfYear = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()) - new Date(today.getFullYear(), 0, 1)) / 864e5);
+  const [t, s] = QUOTES[dayOfYear % QUOTES.length];
+  $("quoteText").textContent = `« ${t} »`;
+  $("quoteSrc").textContent = s;
+}
+renderQuote();
+
+// ---------- Onglets ----------
+function showView(v, name) {
+  currentView = v;
+  document.querySelectorAll(".view").forEach(el => el.hidden = el.id !== `view-${v}`);
+  document.querySelectorAll("#tabs a").forEach(a => a.classList.toggle("on", a.dataset.view === v && (v !== "soon" || a.dataset.name === name)));
+  if (v === "soon") { $("soonTitle").textContent = name; topbar.textContent = name; }
+  else topbar.textContent = $(`view-${v}`).dataset.title;
+  if (v === "coran") { $("cReader").hidden = true; $("cHome").hidden = false; loadQuran(); }
+  if (v === "sport") { $("spMain").hidden = false; $("spArch").hidden = true; $("spW").hidden = true; renderSport(); renderWBtn(); }
+  if (v === "bilan") renderBilan();
+  scrollTo(0, 0); topbar.classList.remove("show");
+}
+$("tabs").onclick = e => { const a = e.target.closest("a"); if (!a) return; e.preventDefault(); showView(a.dataset.view, a.dataset.name); };
+
+// ---------- Sport : programme de musculation, 4 séances par semaine ----------
+// lo-hi : fourchette de répétitions. rest : repos en secondes. unit "s" : durée au lieu de répétitions.
+const PROGRAM = {
+  push: { name: "Poussée", full: "Haut du corps · poussée", ex: [
+    { id: "bench", n: "Développé couché", sets: 4, lo: 6, hi: 8, rest: 60, ref: "Ton développé couché recule" },
+    { id: "ohp", n: "Développé militaire", sets: 3, lo: 8, hi: 10, rest: 60 },
+    { id: "incdb", n: "Développé incliné haltères", sets: 3, lo: 10, hi: 10, rest: 60 },
+    { id: "fly", n: "Écartés poulie", sets: 3, lo: 12, hi: 12, rest: 60, fail: true },
+    { id: "lat", n: "Élévations latérales", sets: 3, lo: 15, hi: 15, rest: 60, fail: true, drop: true },
+    { id: "tri", n: "Extensions triceps corde", sets: 3, lo: 12, hi: 12, rest: 60, fail: true },
+    { id: "legext", n: "Leg extension", sets: 2, lo: 15, hi: 15, rest: 60, fail: true },
+    { id: "curlsit", n: "Leg curl assis", sets: 2, lo: 15, hi: 15, rest: 60, fail: true },
+  ] },
+  pull: { name: "Tirage", full: "Haut du corps · tirage", ex: [
+    { id: "pullup", n: "Tractions (ou assistées)", sets: 3, max: true, rest: 60, ref: "Tes tractions reculent" },
+    { id: "chestrow", n: "Rowing poitrine appuyée", sets: 4, lo: 8, hi: 10, rest: 60 },
+    { id: "pulldown", n: "Tirage vertical", sets: 3, lo: 10, hi: 10, rest: 60 },
+    { id: "dbrow", n: "Rowing haltère unilatéral", sets: 3, lo: 10, hi: 10, rest: 60, per: "par bras" },
+    { id: "facepull", n: "Face pull", sets: 3, lo: 15, hi: 15, rest: 60, fail: true },
+    { id: "curl", n: "Curl biceps haltères", sets: 3, lo: 12, hi: 12, rest: 60, fail: true },
+  ] },
+  legs: { name: "Jambes", full: "Jambes · machines", ex: [
+    { id: "press", n: "Presse à cuisses", sets: 4, lo: 10, hi: 12, rest: 60, ref: "Ta presse à cuisses recule" },
+    { id: "curllie", n: "Leg curl allongé", sets: 4, lo: 10, hi: 12, rest: 60 },
+    { id: "press1", n: "Presse à cuisses unilatérale", sets: 3, lo: 10, hi: 10, rest: 60, per: "par jambe" },
+    { id: "legext", n: "Leg extension", sets: 3, lo: 12, hi: 15, rest: 60, fail: true },
+    { id: "hip", n: "Hip thrust", sets: 3, lo: 10, hi: 12, rest: 60 },
+    { id: "calf", n: "Mollets à la presse", sets: 4, lo: 12, hi: 15, rest: 60, fail: true },
+    { id: "plank", n: "Gainage + gainage latéral", sets: 3, lo: 45, hi: 45, rest: 60, unit: "s" },
+  ] },
+  full: { name: "Full body", full: "Corps entier", ex: [
+    { id: "dbpress", n: "Développé haltères (plat ou incliné)", sets: 4, lo: 8, hi: 10, rest: 60, ref: "Ton développé haltères recule" },
+    { id: "cablerow", n: "Tirage horizontal poulie", sets: 4, lo: 10, hi: 10, rest: 60 },
+    { id: "lat", n: "Élévations latérales", sets: 3, lo: 15, hi: 15, rest: 60, fail: true, drop: true },
+    { id: "hammer", n: "Curl marteau", sets: 3, lo: 12, hi: 12, rest: 60, fail: true },
+    { id: "press", n: "Presse à cuisses", sets: 3, lo: 10, hi: 12, rest: 60, note: "Un peu plus léger que mercredi" },
+    { id: "curlsit", n: "Leg curl assis", sets: 3, lo: 12, hi: 12, rest: 60, fail: true },
+  ] },
+};
+const WEEKDAY = { 1: "push", 2: "pull", 3: "legs", 5: "full" };
+store.sport ??= { log: {} };
+const sp = store.sport;
+let sportSel = sp.log[key]?.session || WEEKDAY[today.getDay()] || null;
+let restTimer = null;
+
+const parseKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+const mondayOf = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+const fmtKg = k => String(k).replace(".", ",");
+const fmtRest = s => s === 150 ? "2-3 min" : s >= 120 && s % 60 === 0 ? `${s / 60} min` : `${s} s`;
+const hasDone = e => Object.values(e.sets).some(a => a.some(x => x?.done));
+// Semaine 1 = semaine de la première séance. Deload toutes les 7 semaines.
+const sportWeek = () => sp.start ? Math.round((mondayOf(today) - mondayOf(parseKey(sp.start))) / 6048e5) + 1 : 1;
+const isDeload = () => sportWeek() % 7 === 0;
+
+// Dernière séance (hors aujourd'hui et hors deload) où cet exercice a été fait.
+function lastEntry(ses, id) {
+  for (const k of Object.keys(sp.log).sort().reverse()) {
+    const e = sp.log[k];
+    if (k === key || e.session !== ses || e.deload) continue;
+    if (e.sets[id]?.some(x => x?.done)) return e;
+  }
+  return null;
+}
+// Charges proposées : celles de la dernière fois, +2,5 kg si le haut de la fourchette est atteint partout, -40 % en deload.
+function suggest(ses, ex) {
+  const prev = lastEntry(ses, ex.id);
+  if (!prev) return { kg: [] };
+  const sets = prev.sets[ex.id].filter(Boolean);
+  const kgs = Array.from({ length: ex.sets }, (_, i) => +((sets[i] || sets[sets.length - 1]).kg) || 0);
+  if (isDeload()) return { kg: kgs.map(k => k ? Math.round(k * 0.6 / 2.5) * 2.5 : ""), deload: true };
+  const up = !ex.max && !ex.unit && sets.length >= ex.sets && kgs.every(k => k > 0)
+    && sets.slice(0, ex.sets).every(x => x.done && +x.reps >= ex.hi);
+  return { kg: kgs.map(k => k ? (up ? k + 2.5 : k) : ""), up };
+}
+// Exercice de référence : recul 2 semaines de suite (meilleur kg × reps de la semaine ; tractions : total des reps).
+function refAlert(ses) {
+  const ex = PROGRAM[ses].ex.find(x => x.ref), weeks = {};
+  for (const [k, e] of Object.entries(sp.log)) {
+    if (e.session !== ses || e.deload) continue;
+    const done = (e.sets[ex.id] || []).filter(x => x?.done);
+    if (!done.length) continue;
+    const v = ex.max ? done.reduce((a, x) => a + (+x.reps || 0), 0) : Math.max(...done.map(x => (+x.kg || 0) * (+x.reps || 0)));
+    const w = dkey(mondayOf(parseKey(k)));
+    weeks[w] = Math.max(weeks[w] || 0, v);
+  }
+  const v = Object.keys(weeks).sort().slice(-3).map(w => weeks[w]);
+  return v.length === 3 && v[2] < v[1] && v[1] < v[0] ? ex.ref : null;
+}
+
+const CHECK = `<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+function renderSport() {
+  const w = sportWeek(), dl = isDeload();
+  $("spWeek").textContent = `Semaine ${w}${dl ? " · deload" : ""}`;
+  $("spSeg").innerHTML = Object.entries(PROGRAM).map(([k, p]) => `<button data-s="${k}" class="${k === sportSel ? "on" : ""}">${p.name}</button>`).join("");
+  const body = [];
+  if (!sportSel) {
+    body.push(`<div class="banner"><b>Repos aujourd’hui</b>Récupère bien. Si tu veux t’entraîner quand même, choisis une séance ci-dessus.</div>`);
+  } else {
+    const P = PROGRAM[sportSel], cur = sp.log[key]?.session === sportSel ? sp.log[key] : null;
+    if (dl) body.push(`<div class="banner"><b>Semaine de deload</b>Mêmes séries, charges à -40 %. Les charges proposées sont déjà allégées.</div>`);
+    const alert = refAlert(sportSel);
+    if (alert) body.push(`<div class="banner"><b>${alert} depuis 2 semaines</b>Vérifie ton sommeil et ton déficit calorique avant de changer le programme.</div>`);
+    for (const ex of P.ex) {
+      const sug = suggest(sportSel, ex), today_ = cur?.sets[ex.id] || [];
+      const target = ex.max ? `${ex.sets} × max` : `${ex.sets} × ${ex.lo === ex.hi ? ex.lo : `${ex.lo}-${ex.hi}`}${ex.unit ? " s" : ""}${ex.per ? " " + ex.per : ""}`;
+      const badges = [ex.ref && `<span>Référence</span>`, ex.fail && `<span>À l’échec</span>`, sug.up && `<span class="hi">+2,5 kg</span>`, sug.deload && `<span>-40 %</span>`].filter(Boolean).join("");
+      const rows = Array.from({ length: ex.sets }, (_, i) => {
+        const t = today_[i], kg = t ? t.kg : sug.kg[i] ?? "", reps = t?.reps ?? "";
+        const ph = ex.max ? "max" : ex.lo === ex.hi ? ex.lo : `${ex.lo}-${ex.hi}`;
+        const kgIn = ex.unit ? "" : `<input class="field num kg" type="number" inputmode="decimal" step="0.5" value="${kg}" placeholder="${ex.max ? "lest" : "–"}" aria-label="Charge série ${i + 1}"><span class="u">kg</span>`;
+        return `<div class="set ${ex.unit ? "no-kg" : ""}" data-i="${i}"><span class="sn">${i + 1}</span>${kgIn}<input class="field num reps" type="number" inputmode="numeric" value="${reps}" placeholder="${ph}" aria-label="${ex.unit ? "Secondes" : "Répétitions"} série ${i + 1}"><span class="u">${ex.unit ? "s" : "reps"}</span><button class="chk ${t?.done ? "on" : ""}" aria-label="Série ${i + 1} faite">${CHECK}</button></div>`;
+      }).join("");
+      const notes = [ex.drop && "Dernière série en dégressif.", ex.note].filter(Boolean).join(" ");
+      body.push(`<section class="tile ex" data-id="${ex.id}"><div class="ex-n">${ex.n}</div><div class="ex-t">${target} · repos ${fmtRest(ex.rest)}</div><div class="badges">${badges}</div>${rows}${notes ? `<p class="ex-note">${notes}</p>` : ""}</section>`);
+    }
+    body.push(`<p class="sp-rules">Tempo : descente contrôlée en 2-3 s, montée explosive. Mouvements de base : arrête-toi à 1-2 reps de l’échec. Isolation : va jusqu’à l’échec. Haut de la fourchette atteint sur toutes les séries : +2,5 kg et retour en bas de fourchette.</p>`);
+    const fin = cur?.end;
+    body.push(`<button class="pill ${fin ? "ghost" : ""} sp-done" id="spDone">${fin ? `Séance terminée · ${Math.max(1, Math.round((cur.end - cur.start) / 6e4))} min` : "Terminer la séance"}</button>`);
+  }
+  $("spBody").innerHTML = body.join("");
+  renderHist(); renderGo();
+}
+
+// Bouton en haut : démarre le chrono de la séance, l'affiche en direct, puis la durée.
+function renderGo() {
+  const b = $("spGo");
+  if (!sportSel) { b.hidden = true; return; }
+  b.hidden = false;
+  const e = sp.log[key]?.session === sportSel ? sp.log[key] : null;
+  if (!e) { b.className = "pill sp-go"; b.textContent = "Démarrer"; return; }
+  if (e.end) { b.className = "pill ghost sp-go"; b.textContent = `${Math.max(1, Math.round((e.end - e.start) / 6e4))} min`; return; }
+  const t = Math.floor((Date.now() - e.start) / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = String(t % 60).padStart(2, "0");
+  b.className = "pill sp-go run"; b.textContent = h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+
+// Archives : toutes les séances faites, groupées par mois, avec charges et durée.
+function renderHist() {
+  const ks = Object.keys(sp.log).filter(k => hasDone(sp.log[k])).sort().reverse();
+  const mins = e => e.end ? Math.max(1, Math.round((e.end - e.start) / 6e4)) : 0;
+  const tot = ks.reduce((a, k) => a + mins(sp.log[k]), 0);
+  const fmtH = m => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`;
+  $("spArchN").textContent = ks.length ? `${ks.length} séance${ks.length > 1 ? "s" : ""}` : "Aucune séance pour l’instant";
+  $("spArchSub").textContent = ks.length ? `${ks.length} séance${ks.length > 1 ? "s" : ""}${tot ? ` · ${fmtH(tot)} au total` : ""}` : "";
+  renderSpCal(ks, mins, fmtH);
+  let month = "";
+  $("spHist").innerHTML = ks.length ? ks.map(k => {
+    const e = sp.log[k], P = PROGRAM[e.session], dt = parseKey(k);
+    const m = dt.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+    const head = m !== month ? `<p class="eyebrow">${(month = m)[0].toUpperCase() + m.slice(1)}</p>` : "";
+    const d = dt.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+    const dur = e.end ? ` · ${fmtH(mins(e))}` : k === key ? " · en cours" : "";
+    let vol = 0;
+    const rows = P.ex.filter(x => e.sets[x.id]?.some(s => s?.done)).map(x => `<div class="h-row"><span>${x.n}</span><span class="num">${
+      e.sets[x.id].filter(s => s?.done).map(s => { vol += (+s.kg || 0) * (+s.reps || 0) * (x.unit ? 0 : 1); return x.unit ? `${s.reps} s` : s.kg ? `${fmtKg(s.kg)} × ${s.reps || "?"}` : `${s.reps || "?"}`; }).join(" · ")}</span></div>`).join("");
+    const foot = [e.end && `Durée ${fmtH(mins(e))}`, vol && `${Math.round(vol).toLocaleString("fr-FR")} kg soulevés`].filter(Boolean).join(" · ");
+    return `${head}<details class="tile hist" id="h-${k}"><summary><b>${P.name}</b><span>${d}${dur}${e.deload ? " · deload" : ""}</span></summary>${rows}${foot ? `<p class="h-tot">${foot}</p>` : ""}</details>`;
+  }).join("") : `<p class="sp-rules">Aucune séance pour l’instant.</p>`;
+}
+
+function renderSportTile() {
+  const e = sp.log[key], plan = WEEKDAY[today.getDay()];
+  $("sWeek").textContent = `Semaine ${sportWeek()}${isDeload() ? " · deload" : ""}`;
+  if (e?.end) { $("sWord").textContent = "Séance faite"; $("sSub").textContent = `${PROGRAM[e.session].name} · ${Math.max(1, Math.round((e.end - e.start) / 6e4))} min`; }
+  else if (e && (hasDone(e) || e.go)) { $("sWord").textContent = "En cours"; $("sSub").textContent = PROGRAM[e.session].name; }
+  else if (plan) { $("sWord").textContent = PROGRAM[plan].name; $("sSub").textContent = "Prévue aujourd’hui"; }
+  else { $("sWord").textContent = "Repos"; $("sSub").textContent = "Récupère bien."; }
+}
+
+// Séance du jour : créée à la première saisie.
+function ensureEntry() {
+  let e = sp.log[key];
+  if (e && e.session !== sportSel) {
+    if (hasDone(e) && !confirm(`Tu as déjà commencé « ${PROGRAM[e.session].name} » aujourd’hui. La remplacer par « ${PROGRAM[sportSel].name} » ?`)) return null;
+    e = null;
+  }
+  if (!e) { sp.start ??= key; e = sp.log[key] = { session: sportSel, start: Date.now(), sets: {}, deload: isDeload() }; }
+  return e;
+}
+function writeRow(row) {
+  const e = ensureEntry();
+  if (!e) { sportSel = sp.log[key].session; renderSport(); return null; }
+  const arr = e.sets[row.closest(".ex").dataset.id] ??= [];
+  arr[+row.dataset.i] = { kg: row.querySelector(".kg")?.value || "", reps: row.querySelector(".reps").value, done: row.querySelector(".chk").classList.contains("on") };
+  save(); renderSportTile();
+  return e;
+}
+function startRest(sec) {
+  clearInterval(restTimer);
+  const end = Date.now() + sec * 1000, bar = $("restBar");
+  bar.hidden = false;
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    $("restT").textContent = left ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "C’est reparti";
+    $("restFill").style.transform = `scaleX(${left / sec})`;
+    if (!left) { clearInterval(restTimer); navigator.vibrate?.([200, 100, 200]); setTimeout(() => { if (!restTimer || Date.now() >= end) bar.hidden = true; }, 4000); }
+  };
+  tick(); restTimer = setInterval(tick, 250);
+}
+$("restBar").onclick = () => { clearInterval(restTimer); restTimer = null; $("restBar").hidden = true; };
+$("spSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; sportSel = b.dataset.s; buzz(); renderSport(); };
+$("spBody").addEventListener("input", e => { const row = e.target.closest(".set"); if (row) writeRow(row); });
+$("spBody").addEventListener("click", e => {
+  const c = e.target.closest(".chk");
+  if (c) {
+    c.classList.toggle("on");
+    if (!writeRow(c.closest(".set"))) return;
+    if (c.classList.contains("on")) { buzz(); startRest(PROGRAM[sportSel].ex.find(x => x.id === c.closest(".ex").dataset.id).rest); }
+    renderHist(); return;
+  }
+  if (e.target.closest("#spDone")) {
+    const en = ensureEntry(); if (!en) return;
+    if (en.end) delete en.end; else en.end = Date.now();
+    buzz(); save(); renderSport(); renderSportTile();
+  }
+});
+// Calendrier des séances : une case par jour, plus claire si la séance a duré longtemps.
+let spCalM = null;
+function renderSpCal(ks, mins, fmtH) {
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  spCalM ??= new Date(now.getFullYear(), now.getMonth(), 1);
+  const y = spCalM.getFullYear(), mo = spCalM.getMonth(), nDays = new Date(y, mo + 1, 0).getDate();
+  const pre = `${y}-${String(mo + 1).padStart(2, "0")}-`, inM = ks.filter(k => k.startsWith(pre));
+  const tot = inM.reduce((a, k) => a + mins(sp.log[k]), 0);
+  const first = ks.length ? parseKey(ks[ks.length - 1]) : now;
+  const canPrev = y * 12 + mo > first.getFullYear() * 12 + first.getMonth(), canNext = y * 12 + mo < now.getFullYear() * 12 + now.getMonth();
+  const name = spCalM.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  const lead = (new Date(y, mo, 1).getDay() + 6) % 7;
+  const cells = Array.from({ length: nDays }, (_, i) => {
+    const d = new Date(y, mo, i + 1), k = pre + String(i + 1).padStart(2, "0"), e = inM.includes(k) ? sp.log[k] : null;
+    const a = e ? (e.end ? 0.3 + 0.7 * Math.min(1, mins(e) / 90) : 0.5) : 0;
+    const st = e ? `background: rgba(245, 245, 247, ${a.toFixed(2)}); color: ${a >= 0.55 ? "#000" : "var(--text)"};` : "";
+    return `<span class="${[d > now && "fut", +d === +now && "today", e && "on"].filter(Boolean).join(" ")}" ${e ? `data-k="${k}"` : ""} style="${st}">${i + 1}</span>`;
+  }).join("");
+  $("spCal").innerHTML = `<p class="eyebrow">Séances<span class="sp-cal-nav"><button id="spCalP" ${canPrev ? "" : "disabled"} aria-label="Mois précédent">‹</button>${name[0].toUpperCase() + name.slice(1)}<button id="spCalN" ${canNext ? "" : "disabled"} aria-label="Mois suivant">›</button></span></p>
+    <p class="bi-sub"><b>${inM.length}</b> séance${inM.length > 1 ? "s" : ""} · <b>${fmtH(tot)}</b> à la salle</p>
+    <div class="bi-cal">${["L", "M", "M", "J", "V", "S", "D"].map(x => `<span class="h">${x}</span>`).join("")}${"<span class=\"x\"></span>".repeat(lead)}${cells}</div>
+    <p class="bi-empty">Plus la case est claire, plus la séance a duré longtemps. Touche un jour pour voir le détail.</p>`;
+}
+$("spCal").onclick = e => {
+  if (e.target.closest("#spCalP, #spCalN")) { spCalM = new Date(spCalM.getFullYear(), spCalM.getMonth() + (e.target.id === "spCalP" ? -1 : 1), 1); buzz(); renderHist(); return; }
+  const c = e.target.closest("span[data-k]"); if (!c) return;
+  const det = $(`h-${c.dataset.k}`); if (!det) return;
+  det.open = true; det.classList.add("flash"); det.scrollIntoView({ behavior: "smooth", block: "center" });
+  setTimeout(() => det.classList.remove("flash"), 1500);
+};
+// Sous-pages de Sport : séance (main), Archives (arch), Poids (w).
+const showSub = v => {
+  $("spMain").hidden = v !== "main"; $("spArch").hidden = v !== "arch"; $("spW").hidden = v !== "w";
+  topbar.textContent = { main: "Sport", arch: "Archives", w: "Poids" }[v]; scrollTo(0, 0);
+  if (v === "w") renderW();
+};
+$("spArchBtn").onclick = () => { buzz(); showSub("arch"); };
+$("spWBtn").onclick = () => { buzz(); showSub("w"); };
+document.querySelectorAll("#view-sport [data-back]").forEach(b => b.onclick = () => showSub("main"));
+
+// Poids : reste uniquement dans ce téléphone (localStorage), sp.weights = { "AAAA-MM-JJ": kg }.
+sp.weights ??= {};
+const fmtW = n => n.toFixed(1).replace(".", ",");
+function renderWBtn() {
+  const ks = Object.keys(sp.weights).sort(), last = ks[ks.length - 1];
+  $("spWN").textContent = last ? `${fmtW(sp.weights[last])} kg · ${parseKey(last).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : "Note ta première pesée";
+}
+function renderW() {
+  renderWBtn();
+  const ks = Object.keys(sp.weights).sort(), W = sp.weights;
+  $("wIn").value = W[key] != null ? fmtW(W[key]) : "";
+  $("wSave").textContent = W[key] != null ? "Modifier" : "Enregistrer";
+  if (!ks.length) { $("spWSub").textContent = ""; $("wChart").hidden = true; $("wList").innerHTML = `<p class="sp-rules">Aucune pesée pour l’instant.</p>`; return; }
+  $("wChart").hidden = false;
+  const last = W[ks[ks.length - 1]], first = W[ks[0]], diff = last - first;
+  const lastT = +parseKey(ks[ks.length - 1]), wk = ks.filter(k => lastT - parseKey(k) < 7 * 864e5).map(k => W[k]);
+  const avg = wk.reduce((a, b) => a + b, 0) / wk.length;
+  $("spWSub").textContent = `${ks.length} pesée${ks.length > 1 ? "s" : ""} depuis le ${parseKey(ks[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`;
+  // Courbe : 90 derniers jours.
+  const pts = ks.filter(k => lastT - parseKey(k) <= 90 * 864e5);
+  const vs = pts.map(k => W[k]), lo = Math.min(...vs) - 0.5, hi = Math.max(...vs) + 0.5;
+  const t0 = +parseKey(pts[0]), span = Math.max(1, lastT - t0), w = 320, h = 140;
+  const xy = k => [pts.length === 1 ? w / 2 : ((parseKey(k) - t0) / span) * w, 8 + (1 - (W[k] - lo) / (hi - lo)) * (h - 16)];
+  const line = pts.map((k, i) => `${i ? "L" : "M"}${xy(k).map(n => n.toFixed(1)).join(",")}`).join("");
+  const dots = pts.map(k => { const [x, y] = xy(k); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="var(--text)"/>`; }).join("");
+  const dl = d => parseKey(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  $("wChart").innerHTML = `<div class="w-stats"><div>Dernière<b>${fmtW(last)} kg</b></div><div>Moy. 7 jours<b>${fmtW(avg)} kg</b></div><div>Depuis le début<b>${diff > 0 ? "+" : ""}${fmtW(diff)} kg</b></div></div>
+    <svg viewBox="0 0 ${w} ${h + 16}" preserveAspectRatio="none">
+      <line x1="0" x2="${w}" y1="8" y2="8" stroke="var(--fill)"/><line x1="0" x2="${w}" y1="${h - 8}" y2="${h - 8}" stroke="var(--fill)"/>
+      <text x="${w}" y="4" text-anchor="end">${fmtW(hi - 0.5)}</text><text x="${w}" y="${h}" text-anchor="end">${fmtW(lo + 0.5)}</text>
+      ${pts.length > 1 ? `<path d="${line}" fill="none" stroke="var(--text)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : ""}${dots}
+      <text x="0" y="${h + 14}">${dl(pts[0])}</text><text x="${w}" y="${h + 14}" text-anchor="end">${dl(pts[pts.length - 1])}</text>
+    </svg>`;
+  $("wList").innerHTML = ks.slice().reverse().map((k, i, a) => {
+    const prev = a[i + 1], d = prev ? W[k] - W[prev] : null;
+    return `<button class="w-row" data-k="${k}"><span>${parseKey(k).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" })}</span><span><b>${fmtW(W[k])} kg</b>${d != null ? `<small>${d > 0 ? "+" : ""}${fmtW(d)}</small>` : ""}</span></button>`;
+  }).join("");
+}
+$("wSave").onclick = () => {
+  const v = parseFloat(String($("wIn").value).replace(",", "."));
+  if (!(v > 20 && v < 400)) { $("wIn").focus(); return; }
+  sp.weights[key] = Math.round(v * 10) / 10; buzz(); save(); $("wIn").blur(); renderW();
+};
+$("wIn").onkeydown = e => { if (e.key === "Enter") $("wSave").click(); };
+$("wList").onclick = e => {
+  const r = e.target.closest(".w-row"); if (!r) return;
+  if (confirm(`Supprimer la pesée du ${parseKey(r.dataset.k).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })} ?`)) { delete sp.weights[r.dataset.k]; save(); renderW(); }
+};
+$("spGo").onclick = () => {
+  const e = sp.log[key]?.session === sportSel ? sp.log[key] : null;
+  if (!e) { const n = ensureEntry(); if (!n) return; n.start = Date.now(); n.go = true; }
+  else if (e.end) return;
+  else if (confirm("Terminer la séance ?")) e.end = Date.now();
+  else return;
+  buzz(); save(); renderSport(); renderSportTile();
+};
+setInterval(() => { if (!$("view-sport").hidden) renderGo(); }, 1000);
+$("sTile").onclick = () => showView("sport");
+renderSportTile();
+
+// ---------- Texte du Coran (téléchargé une fois, gardé dans le téléphone) ----------
+const API = "https://api.alquran.cloud/v1/quran/";
+let Q = null; // { surahs: [{n, ar, lat, start, end}], pages: [[{s, n, ar, fr, juz}]] }
+function idb() {
+  return new Promise((ok, ko) => {
+    const r = indexedDB.open("chemin-quran", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+  });
+}
+async function idbGet(k) { const db = await idb(); return new Promise(ok => { const r = db.transaction("kv").objectStore("kv").get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); }); }
+async function idbSet(k, v) { const db = await idb(); return new Promise((ok, ko) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = ok; t.onerror = () => ko(t.error); }); }
+
+async function loadQuran() {
+  if (!Q) Q = await idbGet("q-v1").catch(() => null);
+  renderCoranHome();
+}
+async function downloadQuran() {
+  const btn = $("cDlBtn"), st = $("cDlStatus");
+  btn.disabled = true; st.textContent = "Téléchargement en cours…";
+  try {
+    const [ar, fr] = await Promise.all(["quran-uthmani", "fr.hamidullah"].map(e => fetch(API + e).then(r => { if (!r.ok) throw 0; return r.json(); })));
+    st.textContent = "Préparation…";
+    const A = ar.data.surahs, F = fr.data.surahs;
+    const bism = A[0].ayahs[0].text.replace(/^﻿/, "").trim();
+    const pages = Array.from({ length: 605 }, () => []);
+    const surahs = A.map((s, i) => {
+      s.ayahs.forEach((a, j) => {
+        let t = a.text.replace(/^﻿/, "");
+        let hasBism = false;
+        if (s.number !== 1 && j === 0 && t.startsWith(bism)) { t = t.slice(bism.length).trim(); hasBism = true; }
+        pages[a.page].push({ s: s.number, n: a.numberInSurah, ar: t, fr: F[i].ayahs[j].text, juz: a.juz, bism: hasBism });
+      });
+      return { n: s.number, ar: s.name, lat: s.englishName, start: s.ayahs[0].page, end: s.ayahs.at(-1).page, count: s.ayahs.length };
+    });
+    Q = { surahs, pages, bism };
+    await idbSet("q-v1", Q);
+    st.textContent = "";
+    renderCoranHome();
+  } catch {
+    st.textContent = "Pas de connexion ou service indisponible. Réessaie plus tard.";
+    btn.disabled = false;
+  }
+}
+$("cDlBtn").onclick = downloadQuran;
+
+function renderCoranHome() {
+  const n = readSet.size, pct = n / 604 * 100;
+  $("cRing").setAttribute("stroke-dasharray", `${pct} 100`);
+  $("cPct").innerHTML = `${pct < 10 ? pct.toFixed(1).replace(".", ",") : Math.floor(pct)}<small>%</small>`;
+  $("cRing").style.opacity = n ? 1 : 0;
+  $("cCount").textContent = n;
+  $("cResume").textContent = n ? `Reprendre · page ${store.quranPage}` : "Commencer · page 1";
+  $("cDownload").hidden = !!Q;
+  $("cGotoTile").hidden = $("cSuraTile").hidden = !Q;
+  $("cResume").disabled = !Q;
+  if (!Q) return;
+  const done = Q.surahs.filter(s => { for (let p = s.start; p <= s.end; p++) if (!readSet.has(p)) return false; return true; }).length;
+  $("cSuraCount").textContent = `${done} sur 114 terminées`;
+  $("cSuras").innerHTML = Q.surahs.map(s => {
+    let full = true; for (let p = s.start; p <= s.end; p++) if (!readSet.has(p)) { full = false; break; }
+    return `<button class="item sura ${full ? "done" : ""}" data-p="${s.start}">
+      <span class="no num">${s.n}</span>
+      <span class="t"><span class="n">${s.lat}</span><span class="s num" style="display:block">Page ${s.start} · ${s.count} versets</span></span>
+      <span class="ar">${s.ar.replace(/^سُورَةُ\s*/, "")}</span></button>`;
+  }).join("");
+}
+$("cResume").onclick = () => openReader(store.quranPage);
+$("cSuras").onclick = e => { const b = e.target.closest(".sura"); if (b) openReader(+b.dataset.p); };
+$("cGoBtn").onclick = () => { const p = +$("cGoto").value; if (p >= 1 && p <= 604) openReader(p); };
+
+// Lecteur
+let rp = 1;
+const arNum = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
+async function openReader(p) {
+  if (!Q) await loadQuran();
+  if (!Q) return; // pas encore téléchargé : on reste sur le sommaire
+  rp = Math.max(1, Math.min(604, p));
+  store.quranLast = rp; save();
+  $("cHome").hidden = true; $("cReader").hidden = false; topbar.classList.remove("show");
+  const verses = Q.pages[rp];
+  $("rWhere").innerHTML = `Page ${rp}<small>Juz ${verses[0].juz} · ${Q.surahs[verses[0].s - 1].lat}</small>`;
+  $("rPage").className = `page m-${store.quranMode}`;
+  $("rPage").innerHTML = verses.map(v => {
+    const head = v.n === 1 ? `<div class="sura-head"><div class="ar">${Q.surahs[v.s - 1].ar}</div><div class="lat">${v.s}. ${Q.surahs[v.s - 1].lat} · ${Q.surahs[v.s - 1].count} versets</div></div>${v.bism ? `<div class="bism">${Q.bism}</div>` : ""}` : "";
+    return `${head}<div class="ayah"><div class="a">${v.ar} <span class="an">${arNum(v.n)}</span></div><div class="f"><b>${v.s}:${v.n}</b>${v.fr}<br>
+      <button class="mean-btn" data-ref="${v.s}:${v.n}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>Signification</button></div>
+      <div class="mean" data-for="${v.s}:${v.n}" hidden></div></div>`;
+  }).join("");
+  document.querySelectorAll("#rMode button").forEach(b => b.classList.toggle("on", b.dataset.m === store.quranMode));
+  const read = readSet.has(rp);
+  $("rRead").textContent = read ? "Page lue ✓" : "Marquer comme lue";
+  $("rRead").classList.toggle("done", read);
+  $("rPrev").disabled = rp === 1; $("rNext").disabled = rp === 604;
+  scrollTo(0, 0);
+}
+$("rBack").onclick = () => { $("cReader").hidden = true; $("cHome").hidden = false; renderCoranHome(); scrollTo(0, 0); };
+$("rPrev").onclick = () => openReader(rp - 1);
+$("rNext").onclick = () => openReader(rp + 1);
+$("rMode").onclick = e => { const b = e.target.closest("button"); if (!b) return; store.quranMode = b.dataset.m; save(); buzz(); openReader(rp); };
+$("rRead").onclick = () => {
+  const was = readSet.has(rp);
+  setRead(rp, !was);
+  if (!was && rp < 604) setTimeout(() => openReader(rp + 1), 250); else openReader(rp);
+};
+// ---------- Signification d'un verset (Claude, d'après le Tafsir al-Muyassar) ----------
+// La clé API reste dans ce téléphone, à part des autres données (elle ne sera pas exportée).
+const KEY_STORE = "chemin-anthropic-key";
+const MODEL = "claude-opus-5-5"; // Pour moins cher : "claude-haiku-5-5"
+const SYSTEM = `Tu aides un musulman francophone à comprendre le sens d'un verset du Coran.
+On te donne le verset en arabe, la traduction française de Hamidullah, et l'explication du Tafsir al-Muyassar (en arabe).
+Explique en français simple, clair et bienveillant le sens du verset, en 4 à 8 phrases courtes, réparties en 2 ou 3 petits paragraphes.
+Appuie-toi uniquement sur le Tafsir al-Muyassar fourni : n'invente rien, n'ajoute ni avis personnel, ni fatwa, ni hadith qui n'y figure pas.
+Si le tafsir ne dit rien sur un point, ne le traite pas. Écris le nom d'Allah tel quel. Pas de titre, pas de liste, pas de formule d'introduction.`;
+
+function meanHTML(text) {
+  const paras = text.trim().split(/\n\s*\n|\n/).filter(Boolean)
+    .map(p => `<p>${p.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))}</p>`).join("");
+  return paras + `<p class="note">Explication générée par IA d’après le Tafsir al-Muyassar. À vérifier auprès d’une personne de savoir.</p>`;
+}
+let TAFSIR_FR = null;
+function loadTafsirFr() {
+  if (!TAFSIR_FR) TAFSIR_FR = fetch("tafsir-fr.json").then(r => r.ok ? r.json() : {}).catch(() => { TAFSIR_FR = null; return {}; });
+  return TAFSIR_FR;
+}
+async function explain(ref, box) {
+  const cached = await idbGet(`tafsir-${ref}`).catch(() => null);
+  if (cached) { box.innerHTML = meanHTML(cached); return; }
+  const bundled = (await loadTafsirFr())[ref];
+  if (bundled) {
+    box.innerHTML = meanHTML(bundled);
+    idbSet(`tafsir-${ref}`, bundled).catch(() => {});
+    return;
+  }
+  const key = localStorage.getItem(KEY_STORE);
+  if (!key) { box.innerHTML = `<p class="wait">Pas encore d’explication pour ce verset. Importe-la dans Réglages.</p><button class="pill ghost retry" data-go="settings">Ouvrir Réglages</button>`; return; }
+  if (!navigator.onLine) { box.innerHTML = `<p class="wait">Connexion nécessaire pour la première explication de ce verset.</p>`; return; }
+  box.innerHTML = `<p class="wait">Explication en cours…</p>`;
+  try {
+    const [s, n] = ref.split(":").map(Number);
+    const v = Q.pages.flat().find(x => x.s === s && x.n === n);
+    const t = await fetch(`https://api.alquran.cloud/v1/ayah/${ref}/ar.muyassar`).then(r => { if (!r.ok) throw new Error("tafsir"); return r.json(); });
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2026-10-21",
+        "anthropic-dangerous-direct-browser-access": "true",
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 2000,
+        output_config: { effort: "low" },
+        system: SYSTEM,
+        messages: [{ role: "user", content:
+          `Verset ${ref} (sourate ${Q.surahs[s - 1].lat}).\n\nArabe :\n${v.ar}\n\nTraduction (Hamidullah) :\n${v.fr}\n\nTafsir al-Muyassar :\n${t.data.text}` }],
+      }),
+    });
+    if (!res.ok) {
+      // On garde le message exact renvoyé par Anthropic pour comprendre le problème.
+      const detail = await res.json().then(j => j?.error?.message).catch(() => "");
+      const err = new Error(res.status === 401 ? "key" : res.status === 400 && /credit|billing/i.test(detail) ? "credit" : "api");
+      err.detail = `Erreur ${res.status}${detail ? " : " + detail : ""}`;
+      throw err;
+    }
+    const msg = await res.json();
+    if (msg.stop_reason === "refusal") throw new Error("refusal");
+    const text = msg.content.filter(b => b.type === "text").map(b => b.text).join("\n").trim();
+    if (!text) throw new Error("empty");
+    await idbSet(`tafsir-${ref}`, text);
+    box.innerHTML = meanHTML(text);
+  } catch (e) {
+    const why = e.message === "key" ? "La clé API semble incorrecte. Vérifie-la dans Réglages."
+      : e.message === "credit" ? "Ton compte Anthropic n’a plus de crédit. Ajoute du crédit sur console.anthropic.com (Billing)."
+      : e.message === "refusal" ? "L’explication n’a pas pu être générée pour ce verset."
+      : "Impossible d’obtenir l’explication pour le moment.";
+    const detail = e.detail ? `<p class="note">${e.detail.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]))}</p>` : "";
+    box.innerHTML = `<p class="wait">${why}</p>${detail}<button class="pill ghost retry" data-retry="${ref}">Réessayer</button>`;
+  }
+}
+$("rPage").addEventListener("click", e => {
+  const go = e.target.closest("[data-go]");
+  if (go) { showView(go.dataset.go); return; }
+  const retry = e.target.closest("[data-retry]");
+  if (retry) { explain(retry.dataset.retry, retry.closest(".mean")); return; }
+  const b = e.target.closest(".mean-btn"); if (!b) return;
+  const box = $("rPage").querySelector(`.mean[data-for="${b.dataset.ref}"]`);
+  const open = box.hidden;
+  box.hidden = !open; b.classList.toggle("open", open); buzz();
+  if (open && !box.innerHTML) explain(b.dataset.ref, box);
+});
+
+// Réglages : clé API
+function renderKey() {
+  const k = localStorage.getItem(KEY_STORE);
+  $("keyState").textContent = k ? `Clé enregistrée (…${k.slice(-4)}).` : "Aucune clé enregistrée.";
+  $("keyInput").value = "";
+}
+$("keySave").onclick = () => {
+  const k = $("keyInput").value.trim(); if (!k) return;
+  localStorage.setItem(KEY_STORE, k); buzz(); renderKey();
+};
+$("keyDel").onclick = () => { localStorage.removeItem(KEY_STORE); buzz(); renderKey(); };
+renderKey();
+
+// Réglages : import d'explications préparées dans une discussion Claude.
+// Format accepté : {"2:3": "texte", ...}, même entouré de ```json ... ``` ou de texte.
+async function renderImpCount() {
+  const n = (await idbGet("tafsir-count").catch(() => 0)) || 0;
+  $("impCount").textContent = n ? `${n} versets` : "";
+}
+$("impBtn").onclick = async () => {
+  const raw = $("impText").value;
+  const start = raw.indexOf("{"), end = raw.lastIndexOf("}");
+  let data;
+  try { data = JSON.parse(raw.slice(start, end + 1)); } catch { $("impState").textContent = "Format non reconnu : colle tout le bloc, de { à }."; return; }
+  let added = 0;
+  const db = await idb();
+  await new Promise((ok, ko) => {
+    const t = db.transaction("kv", "readwrite"), st = t.objectStore("kv");
+    for (const [ref, text] of Object.entries(data)) {
+      if (!/^\d{1,3}:\d{1,3}$/.test(ref) || typeof text !== "string" || !text.trim()) continue;
+      st.put(text.trim(), `tafsir-${ref}`); added++;
+    }
+    t.oncomplete = ok; t.onerror = () => ko(t.error);
+  });
+  // Recompte des explications enregistrées.
+  const count = await new Promise(ok => {
+    let n = 0; const r = db.transaction("kv").objectStore("kv").openKeyCursor();
+    r.onsuccess = () => { const c = r.result; if (!c) return ok(n); if (String(c.key).startsWith("tafsir-") && c.key !== "tafsir-count") n++; c.continue(); };
+  });
+  await idbSet("tafsir-count", count);
+  $("impText").value = "";
+  $("impState").textContent = added ? `${added} explications importées.` : "Aucune explication trouvée dans le texte.";
+  buzz(); renderImpCount();
+};
+renderImpCount();
+
+// ---------- Sauvegarde : exporter / importer toutes les données du téléphone ----------
+function renderBackup() {
+  const t = localStorage.getItem("chemin-last-export");
+  $("bkLast").textContent = t ? `dernière : ${new Date(+t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}` : "";
+}
+$("bkExport").onclick = async () => {
+  save();
+  const data = { app: "chemin", version: 1, exported: new Date().toISOString(), store };
+  const name = `chemin-sauvegarde-${key}.json`;
+  const file = new File([JSON.stringify(data)], name, { type: "application/json" });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: "Sauvegarde Chemin" });
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+    localStorage.setItem("chemin-last-export", Date.now());
+    $("bkState").textContent = "Sauvegarde créée. Choisis « Enregistrer dans Fichiers » pour la garder.";
+    renderBackup(); buzz();
+  } catch (e) { if (e.name !== "AbortError") $("bkState").textContent = "L’export n’a pas marché. Réessaie."; }
+};
+$("bkImport").onclick = () => $("bkFile").click();
+$("bkFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  let data;
+  try { data = JSON.parse(await f.text()); } catch { $("bkState").textContent = "Ce fichier n’est pas une sauvegarde Chemin."; return; }
+  const s = data?.app === "chemin" ? data.store : null;
+  if (!s || typeof s !== "object" || typeof s.days !== "object") { $("bkState").textContent = "Ce fichier n’est pas une sauvegarde Chemin."; return; }
+  const n = Object.keys(s.days).length;
+  if (!confirm(`Remplacer les données de ce téléphone par cette sauvegarde (${n} jours enregistrés) ?`)) return;
+  localStorage.setItem("chemin", JSON.stringify(s));
+  location.reload();
+};
+renderBackup();
+
+// Mémoire persistante : demande à l'iPhone de ne pas effacer les données de l'app.
+(async () => {
+  let ok = false;
+  try { ok = await navigator.storage?.persisted?.() || await navigator.storage?.persist?.(); } catch {}
+  const installed = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  $("bkPersist").textContent = ok ? "Mémoire protégée : le téléphone garde tes données."
+    : installed ? "App installée sur l’écran d’accueil : tes données sont bien gardées. Pense quand même à exporter de temps en temps."
+    : "Pour mieux protéger tes données, ajoute l’app à l’écran d’accueil (Safari → Partager → « Sur l’écran d’accueil »).";
+})();
+
+// Hors ligne : enregistre le service worker (seulement en https ou en local).
+if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// Glisser du doigt : vers la gauche = page suivante, vers la droite = page précédente.
+let sx = null, sy = null;
+$("rPage").addEventListener("touchstart", e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+$("rPage").addEventListener("touchend", e => {
+  if (sx === null) return;
+  const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) openReader(dx < 0 ? rp + 1 : rp - 1);
+});
+
+renderNext(); renderHome();
+
+// Changer de jour sur l'accueil (jours passés seulement).
+function renderHome() {
+  const past = dkey(viewDate) !== key;
+  const diff = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()) - new Date(viewDate.getFullYear(), viewDate.getMonth(), viewDate.getDate())) / 864e5);
+  $("dayTitle").textContent = !past ? "Aujourd’hui" : diff === 1 ? "Hier" : viewDate.toLocaleDateString("fr-FR", { weekday: "long" }).replace(/^./, c => c.toUpperCase());
+  $("view-today").dataset.title = $("dayTitle").textContent;
+  if (currentView === "today") topbar.textContent = $("dayTitle").textContent;
+  $("dNext").disabled = !past; $("dToday").hidden = !past; $("pastNote").hidden = !past;
+  $("heroTile").hidden = past; $("sTile").hidden = past;
+  $("tapN").textContent = day.salawat;
+  $("sadaqaAmt").value = day.amount;
+  $("journal").value = day.journal;
+  renderDate(); renderPrayers(); renderQuran(); renderSadaqa(); renderEvening(); renderMoods(); renderDays();
+}
+function goDay(delta) {
+  if (delta === 0) viewDate = new Date(today);
+  else { viewDate = new Date(viewDate); viewDate.setDate(viewDate.getDate() + delta); }
+  if (viewDate > today) viewDate = new Date(today);
+  loadDay(); buzz(); renderHome();
+}
+$("dPrev").onclick = () => goDay(-1);
+$("dNext").onclick = () => goDay(1);
+$("dToday").onclick = () => goDay(0);
+setInterval(() => { const prev = nextId; renderNext(); if (prev !== nextId) renderPrayers(); }, 30000);
+
+// ---------- Bilan : résumé de la semaine ou du mois ----------
+// Lecture seule : rien n'est enregistré ici. Le bilan du soir, l'humeur et le journal restent privés et ne sont pas affichés.
+let biMode = "week", biOff = 0;
+const BI_DAYS = ["L", "M", "M", "J", "V", "S", "D"];
+const biToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+const biActive = s => !!s && (Object.values(s.prayers || {}).some(v => v === "ok" || v === "late") || !!s.quranDone);
+const biPages = s => s ? Math.max(s.quranPages?.length || 0, s.quranDone ? 1 : 0) : 0;
+const biNum = v => +String(v ?? "").replace(",", ".").replace(/[^\d.]/g, "") || 0;
+const biSes = e => !!e && (!!e.end || (!!e.sets && hasDone(e)));
+const biFmt = n => String(Math.round(n * 100) / 100).replace(".", ",");
+
+function biRange() {
+  let a, b;
+  if (biMode === "week") { a = mondayOf(today); a.setDate(a.getDate() + 7 * biOff); b = new Date(a); b.setDate(a.getDate() + 6); }
+  else { a = new Date(today.getFullYear(), today.getMonth() + biOff, 1); b = new Date(a.getFullYear(), a.getMonth() + 1, 0); }
+  const days = [];
+  for (const d = new Date(a); d <= b; d.setDate(d.getDate() + 1)) days.push(new Date(d));
+  return { a, b, days };
+}
+function biLabel({ a, b }) {
+  if (biMode === "month") return a.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  const same = a.getMonth() === b.getMonth();
+  return `${a.toLocaleDateString("fr-FR", same ? { day: "numeric" } : { day: "numeric", month: "short" })} – ${b.toLocaleDateString("fr-FR", { day: "numeric", month: same ? "long" : "short" })}`;
+}
+// Série de jours actifs (même règle que le défi 7 jours). Si aujourd'hui n'est pas encore noté, la série d'hier compte encore.
+function biStreaks() {
+  let best = 0, run = 0, prev = null;
+  for (const k of Object.keys(store.days).filter(k => biActive(store.days[k])).sort()) {
+    const d = parseKey(k);
+    run = prev && Math.round((d - prev) / 864e5) === 1 ? run + 1 : 1;
+    best = Math.max(best, run); prev = d;
+  }
+  let cur = 0; const d = new Date(biToday);
+  if (!biActive(store.days[dkey(d)])) d.setDate(d.getDate() - 1);
+  while (biActive(store.days[dkey(d)])) { cur++; d.setDate(d.getDate() - 1); }
+  return { cur, best };
+}
+// Exercice de référence : meilleure charge de chaque semaine (tractions : total des répétitions), 8 dernières semaines avant la fin de la période.
+function biRef(ses, end) {
+  const ex = PROGRAM[ses].ex.find(x => x.ref);
+  if (!ex) return null;
+  const w = {};
+  for (const [k, e] of Object.entries(sp.log)) {
+    if (e.session !== ses || e.deload || parseKey(k) > end) continue;
+    const done = (e.sets?.[ex.id] || []).filter(x => x?.done);
+    if (!done.length) continue;
+    // Une série cochée sans charge notée ne compte pas (sinon la courbe afficherait 0 kg).
+    const v = ex.max ? done.reduce((s, x) => s + (+x.reps || 0), 0) : Math.max(0, ...done.map(x => +String(x.kg).replace(",", ".") || 0));
+    if (!v) continue;
+    const m = dkey(mondayOf(parseKey(k)));
+    w[m] = Math.max(w[m] || 0, v);
+  }
+  return { ex, vals: Object.keys(w).sort().slice(-8).map(m => w[m]) };
+}
+function biSpark(v) {
+  const lo = Math.min(...v), hi = Math.max(...v);
+  const pts = v.map((x, i) => [v.length < 2 ? 42 : 2 + i / (v.length - 1) * 80, hi === lo ? 14 : 24 - (x - lo) / (hi - lo) * 20]);
+  const [lx, ly] = pts[pts.length - 1];
+  return `<svg viewBox="0 0 84 28" aria-hidden="true">${pts.length > 1 ? `<polyline points="${pts.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ")}"/>` : ""}<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="2.5"/></svg>`;
+}
+
+// Calendrier : une case par jour (une ligne en semaine, un mois complet en mois).
+// f(d) donne une valeur de 0 à 1 : plus elle est haute, plus la case est claire.
+function biCal(days, f) {
+  const lead = (days[0].getDay() + 6) % 7;
+  return `<div class="bi-cal">${BI_DAYS.map(x => `<span class="h">${x}</span>`).join("")}${'<span class="x"></span>'.repeat(lead)}${days.map(d => {
+    const fut = d > biToday, v = fut ? 0 : Math.min(1, f(d) || 0);
+    const st = v > 0 ? `background: rgba(245, 245, 247, ${(0.15 + 0.85 * v).toFixed(2)}); color: ${v >= 0.5 ? "#000" : "var(--text)"};` : "";
+    return `<span class="${fut ? "fut" : +d === +biToday ? "today" : ""}" ${fut ? "" : `data-k="${dkey(d)}"`} style="${st}">${d.getDate()}</span>`;
+  }).join("")}</div>`;
+}
+const biPl = (n, w) => `${n} ${w}${n > 1 ? "s" : ""}`;
+
+function renderBilan() {
+  const R = biRange(), { b, days } = R;
+  const past = days.filter(d => d <= biToday);
+  const get = d => store.days[dkey(d)];
+  $("biRange").textContent = biOff === 0 ? (biMode === "week" ? "Cette semaine" : "Ce mois-ci") + " · " + biLabel(R) : biLabel(R);
+  $("biSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.m === biMode));
+  $("biNext").disabled = biOff >= 0;
+
+  // Résumé
+  const active = past.filter(d => biActive(get(d))).length;
+  const word = !past.length ? "" : active === 0 ? "Chaque nouveau jour est une chance de recommencer."
+    : active === past.length ? "Tous les jours, masha’Allah." : "Chaque pas compte. Continue doucement.";
+  let h = `<div class="tile wide hero"><p class="eyebrow">Jours actifs</p>
+    <p class="bi-big">${active}<small>sur ${past.length}</small></p><p class="bi-sub">${word}</p>
+    <p class="bi-empty">Dans chaque calendrier, plus une case est claire, plus tu en as fait ce jour-là. Touche un jour passé pour le voir ou le compléter.</p></div>`;
+
+  // Prières
+  let ok = 0, late = 0;
+  for (const d of past) for (const v of Object.values(get(d)?.prayers || {})) { if (v === "ok") ok++; else if (v === "late") late++; }
+  const nPr = d => Object.values(get(d)?.prayers || {}).filter(v => v === "ok" || v === "late").length;
+  h += `<div class="tile wide"><p class="eyebrow">Prières</p>
+    <p class="bi-sub"><b>${ok}</b> à l’heure · <b>${late}</b> en retard</p>${biCal(days, d => nPr(d) / 5)}</div>`;
+
+  // Coran
+  const pages = past.reduce((s, d) => s + biPages(get(d)), 0);
+  const rDays = past.filter(d => biPages(get(d)) > 0).length;
+  const pMax = Math.max(1, ...past.map(d => biPages(get(d))));
+  h += `<div class="tile wide"><p class="eyebrow">Coran<span>Coran entier : ${store.quranRead.length} / 604</span></p>
+    <p class="bi-sub">${pages ? `<b>${biPl(pages, "page")}</b> en ${biPl(rDays, "jour")}` : "Rien de noté pour l’instant"}</p>${biCal(days, d => biPages(get(d)) / pMax)}</div>`;
+
+  // Sadaqa
+  const sDays = past.filter(d => get(d)?.sadaqa);
+  const amt = sDays.reduce((s, d) => s + biNum(get(d).amount), 0);
+  h += `<div class="tile wide"><p class="eyebrow">Sadaqa</p>
+    <p class="bi-sub">${sDays.length ? `<b>${biPl(sDays.length, "jour")}</b>${amt ? ` · Total : <b>${biFmt(amt)} €</b>` : ""}` : "Rien de noté pour l’instant"}</p>${biCal(days, d => get(d)?.sadaqa ? 1 : 0)}</div>`;
+
+  // Salawat
+  const sal = d => +get(d)?.salawat || 0;
+  const salTot = past.reduce((s, d) => s + sal(d), 0), salMax = Math.max(1, ...past.map(sal));
+  h += `<div class="tile wide"><p class="eyebrow">Salawat</p>
+    <p class="bi-sub">${salTot ? `<b>${salTot}</b> salawat` : "Rien de noté pour l’instant"}</p>${biCal(days, d => sal(d) / salMax)}</div>`;
+
+  // Régularité
+  const st = biStreaks();
+  h += `<div class="tile wide"><p class="eyebrow">Régularité</p><div class="bi-stats">
+      <div><b>${active}</b><span>jours actifs</span></div>
+      <div><b>${st.cur}</b><span>série en cours</span></div>
+      <div><b>${st.best}</b><span>meilleure série</span></div></div>${biCal(days, d => biActive(get(d)) ? 1 : 0)}</div>`;
+
+  // Sport
+  const nSes = past.filter(d => biSes(sp.log[dkey(d)])).length;
+  const refs = Object.keys(PROGRAM).map(k => biRef(k, b)).filter(r => r && r.vals.length);
+  h += `<div class="tile wide"><p class="eyebrow">Sport</p>
+    <p class="bi-sub">${nSes ? `<b>${biPl(nSes, "séance")}</b> · case blanche = jour de séance` : "Aucune séance sur cette période"}</p>${biCal(days, d => biSes(sp.log[dkey(d)]) ? 1 : 0)}
+    ${refs.length ? `<p class="eyebrow" style="margin-top:18px">Exercices de référence</p><p class="bi-empty" style="margin:0 0 4px;font-size:13px">Meilleure charge de chaque semaine (tractions : total des répétitions).</p>` + refs.map(({ ex, vals }) => {
+      const u = ex.max ? " reps" : " kg", f = vals[0], l = vals[vals.length - 1];
+      return `<div class="bi-ex"><div class="n">${ex.n}<small>${biPl(vals.length, "semaine")}</small></div>${biSpark(vals)}
+        <div class="v">${vals.length > 1 ? `${fmtKg(f)} → ${fmtKg(l)}${u}` : `${fmtKg(l)}${u}`}</div></div>`;
+    }).join("") : `<p class="bi-empty">Les exercices de référence apparaîtront après tes premières séances.</p>`}</div>`;
+
+  $("biBody").innerHTML = h;
+}
+$("biSeg").onclick = e => { const x = e.target.closest("button"); if (!x || x.dataset.m === biMode) return; biMode = x.dataset.m; biOff = 0; buzz(); renderBilan(); };
+$("biPrev").onclick = () => { biOff--; buzz(); renderBilan(); };
+$("biNext").onclick = () => { if (biOff < 0) { biOff++; buzz(); renderBilan(); } };
+// Toucher un jour passé (ou aujourd'hui) l'ouvre sur l'accueil, où on peut le compléter.
+$("biBody").onclick = e => {
+  const c = e.target.closest(".bi-cal span[data-k]"); if (!c) return;
+  viewDate = parseKey(c.dataset.k); loadDay(); buzz();
+  showView("today"); renderHome();
+};
+</script>
+</body>
+</html>
