@@ -227,6 +227,7 @@
   .set-text { font-size: 15px; color: #d2d2d7; margin: 4px 0 14px; line-height: 1.45; }
   .set-text a { color: var(--text); }
   .row-btns { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .row-btns[hidden] { display: none; }
   .key-state { font-size: 13px; color: var(--sub); margin-top: 10px; }
 
   .credit { font-size: 12px; color: var(--sub); text-align: center; padding: 14px 0 0; }
@@ -524,6 +525,21 @@
       <div class="key-state" id="bkState"></div>
       <p class="set-text" id="bkPersist" style="margin-top:14px"></p>
     </section>
+    <section class="tile wide" id="syTile">
+      <p class="eyebrow">Synchronisation <span id="syBadge"></span></p>
+      <p class="set-text">Retrouve les mêmes données sur ton téléphone et ton PC. Elles sont chiffrées avec ton mot de passe avant de partir dans ton compte GitHub (un « gist » secret) : personne d’autre ne peut les lire, même GitHub. Mets la même clé et le même mot de passe sur chaque appareil.</p>
+      <div id="syForm">
+        <input class="field" id="syToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Clé GitHub (ghp_…)">
+        <input class="field" id="syPass" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="Mot de passe de synchro (à retenir)" style="margin-top:10px">
+        <div class="row-btns"><button class="pill" id="syOn">Activer</button></div>
+        <p class="set-text" style="margin-top:14px">Créer la clé : <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Chemin%20synchro" target="_blank" rel="noopener">github.com → nouvelle clé</a>. Coche seulement « gist », choisis « No expiration », puis « Generate token » et copie-la ici.</p>
+      </div>
+      <div class="row-btns" id="syActions" hidden>
+        <button class="pill" id="syNow">Synchroniser maintenant</button>
+        <button class="pill ghost" id="syOff">Désactiver sur cet appareil</button>
+      </div>
+      <div class="key-state" id="syState"></div>
+    </section>
   </div>
 </div>
 
@@ -610,7 +626,7 @@ function loadDay() {
   day.quranPages ??= day.quranDone && store.quranPage > 1 ? [store.quranPage - 1] : [];
 }
 loadDay();
-const save = () => localStorage.setItem("chemin", JSON.stringify(store));
+const save = () => { localStorage.setItem("chemin", JSON.stringify(store)); window.onSaved?.(); };
 const $ = id => document.getElementById(id);
 const buzz = () => navigator.vibrate?.(8);
 
@@ -1362,6 +1378,7 @@ $("bkFile").onchange = async e => {
   const n = Object.keys(s.days).length;
   if (!confirm(`Remplacer les données de ce téléphone par cette sauvegarde (${n} jours enregistrés) ?`)) return;
   localStorage.setItem("chemin", JSON.stringify(s));
+  localStorage.setItem("chemin-stamps", JSON.stringify({ "*import": Date.now() }));
   location.reload();
 };
 renderBackup();
@@ -1375,6 +1392,173 @@ renderBackup();
     : installed ? "App installée sur l’écran d’accueil : tes données sont bien gardées. Pense quand même à exporter de temps en temps."
     : "Pour mieux protéger tes données, ajoute l’app à l’écran d’accueil (Safari → Partager → « Sur l’écran d’accueil »).";
 })();
+
+// ---------- Synchronisation chiffrée (PC ↔ téléphone) ----------
+// Les données sont découpées en petits morceaux (un jour, une séance, une pesée…).
+// Chaque morceau garde l'heure de sa dernière modification : à la fusion, le plus récent gagne.
+const SY_FILE = "chemin-sync.json";
+const syCfg = () => JSON.parse(localStorage.getItem("chemin-sync") || "null");
+let syStamps = JSON.parse(localStorage.getItem("chemin-stamps") || "{}");
+function syFlat(st) {
+  const u = {};
+  for (const [k, v] of Object.entries(st)) {
+    if (k === "days") for (const [d, x] of Object.entries(v || {})) u[`days/${d}`] = x;
+    else if (k === "sport") for (const [sk, sv] of Object.entries(v || {})) {
+      if (sk === "log" || sk === "weights") for (const [d, x] of Object.entries(sv || {})) u[`sport/${sk}/${d}`] = x;
+      else u[`sport/${sk}`] = sv;
+    }
+    else u[`top/${k}`] = v;
+  }
+  return u;
+}
+function syUnflat(u) {
+  const st = { days: {}, sport: { log: {}, weights: {} } };
+  for (const [p, v] of Object.entries(u)) {
+    if (v === undefined) continue;
+    const a = p.split("/");
+    if (a[0] === "days") st.days[a[1]] = v;
+    else if (a[0] === "sport" && a.length === 3) st.sport[a[1]][a[2]] = v;
+    else if (a[0] === "sport") st.sport[a[1]] = v;
+    else st[a[1]] = v;
+  }
+  return st;
+}
+// Repère ce qui a changé depuis la dernière fois et note l'heure.
+let sySnap = {};
+// Texte stable (clés triées) pour comparer deux versions sans se tromper.
+const syJ = v => v === undefined ? undefined : JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
+function syStamp() {
+  const cur = syFlat(store), now = Date.now();
+  if (syStamps["*import"]) { for (const p in cur) syStamps[p] = syStamps["*import"]; delete syStamps["*import"]; }
+  for (const p of new Set([...Object.keys(cur), ...Object.keys(sySnap)])) {
+    const j = syJ(cur[p]);
+    if (j !== sySnap[p]) { syStamps[p] = now; if (j === undefined) delete sySnap[p]; else sySnap[p] = j; }
+  }
+  localStorage.setItem("chemin-stamps", JSON.stringify(syStamps));
+}
+// Fusion : pour chaque morceau, la version la plus récente gagne.
+// À égalité (anciennes données sans heure), on garde la version la plus remplie.
+function syMerge(lu, ls, ru, rs) {
+  const u = {}, s = {};
+  for (const p of new Set([...Object.keys(lu), ...Object.keys(ls), ...Object.keys(ru), ...Object.keys(rs)])) {
+    const lt = ls[p] || 0, rt = rs[p] || 0;
+    let v;
+    if (rt > lt) v = ru[p];
+    else if (lt > rt) v = lu[p];
+    else v = (syJ(ru[p]) || "").length > (syJ(lu[p]) || "").length ? ru[p] : lu[p];
+    if (v !== undefined) u[p] = v;
+    if (Math.max(lt, rt)) s[p] = Math.max(lt, rt);
+  }
+  return [u, s];
+}
+// Chiffrement : AES-GCM 256 bits, clé dérivée du mot de passe (PBKDF2, 250 000 tours).
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function syKey(pass, salt) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 250000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function syEncrypt(pass, obj) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await syKey(pass, salt), new TextEncoder().encode(JSON.stringify(obj)));
+  return JSON.stringify({ app: "chemin", v: 1, salt: b64(salt), iv: b64(iv), data: b64(ct) });
+}
+async function syDecrypt(pass, txt) {
+  const o = JSON.parse(txt);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(o.iv) }, await syKey(pass, unb64(o.salt)), unb64(o.data)).catch(() => { throw new Error("pass"); });
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+// GitHub : un seul gist secret, avec un seul fichier chiffré.
+async function gh(cfg, path, opt = {}) {
+  const r = await fetch(`https://api.github.com${path}`, { ...opt, cache: "no-store", headers: { Authorization: `Bearer ${cfg.token}`, Accept: "application/vnd.github+json", ...(opt.body ? { "Content-Type": "application/json" } : {}) } });
+  if (r.status === 401 || r.status === 403) throw new Error("token");
+  if (!r.ok) throw new Error(r.status === 404 ? "gone" : "net");
+  return r.json();
+}
+async function syFindGist(cfg) {
+  for (let page = 1; page <= 5; page++) {
+    const list = await gh(cfg, `/gists?per_page=100&page=${page}`);
+    const g = list.find(x => x.files?.[SY_FILE]);
+    if (g) return g.id;
+    if (list.length < 100) break;
+  }
+  return null;
+}
+async function syReadRemote(cfg) {
+  const g = await gh(cfg, `/gists/${cfg.gist}`);
+  const f = g.files?.[SY_FILE];
+  if (!f) return null;
+  return f.truncated ? fetch(f.raw_url, { cache: "no-store" }).then(r => r.text()) : f.content;
+}
+let syBusy = false, syAgain = false, syTimer = null;
+async function sync() {
+  const cfg = syCfg();
+  if (!cfg || !navigator.onLine) { renderSync(cfg && !navigator.onLine ? "Hors ligne : la synchro reprendra avec internet." : null); return; }
+  if (syBusy) { syAgain = true; return; }
+  syBusy = true; renderSync("Synchronisation…");
+  try {
+    syStamp();
+    if (!cfg.gist) { cfg.gist = await syFindGist(cfg); localStorage.setItem("chemin-sync", JSON.stringify(cfg)); }
+    let remote = null;
+    if (cfg.gist) {
+      try { const t = await syReadRemote(cfg); if (t) remote = await syDecrypt(cfg.pass, t); }
+      catch (e) { if (e.message === "gone") { cfg.gist = null; localStorage.setItem("chemin-sync", JSON.stringify(cfg)); } else throw e; }
+    }
+    const lu = syFlat(store);
+    const [mu, ms] = remote ? syMerge(lu, syStamps, remote.units || {}, remote.stamps || {}) : [lu, syStamps];
+    const changedHere = syJ(mu) !== syJ(lu);
+    const payload = { units: mu, stamps: ms };
+    if (!remote || syJ(remote) !== syJ(payload)) {
+      const content = await syEncrypt(cfg.pass, payload);
+      if (cfg.gist) await gh(cfg, `/gists/${cfg.gist}`, { method: "PATCH", body: JSON.stringify({ files: { [SY_FILE]: { content } } }) });
+      else { const g = await gh(cfg, "/gists", { method: "POST", body: JSON.stringify({ description: "Chemin : données chiffrées", public: false, files: { [SY_FILE]: { content } } }) }); cfg.gist = g.id; localStorage.setItem("chemin-sync", JSON.stringify(cfg)); }
+    }
+    syStamps = ms; localStorage.setItem("chemin-stamps", JSON.stringify(ms));
+    localStorage.setItem("chemin-sync-last", Date.now());
+    if (changedHere) {
+      // Des données sont arrivées de l'autre appareil : on recharge l'app pour les afficher
+      // (une seule fois de suite, pour ne jamais tourner en boucle).
+      localStorage.setItem("chemin", JSON.stringify(syUnflat(mu)));
+      const lastReload = +sessionStorage.getItem("sy-reload");
+      if (Date.now() - lastReload > 15000) { sessionStorage.setItem("sy-reload", Date.now()); location.reload(); return; }
+    }
+    renderSync();
+  } catch (e) {
+    renderSync(e.message === "pass" ? "Mot de passe incorrect : ce n’est pas celui utilisé sur ton autre appareil."
+      : e.message === "token" ? "Clé GitHub refusée. Vérifie-la (elle doit avoir le droit « gist »)."
+      : "Pas de connexion à GitHub. Nouvel essai plus tard.");
+  } finally {
+    syBusy = false;
+    if (syAgain) { syAgain = false; setTimeout(sync, 500); }
+  }
+}
+function renderSync(msg) {
+  const cfg = syCfg();
+  if (!window.crypto?.subtle) { $("syForm").hidden = true; $("syState").textContent = "Disponible sur l’adresse en ligne (https) seulement."; return; }
+  $("syForm").hidden = !!cfg; $("syActions").hidden = !cfg;
+  const last = +localStorage.getItem("chemin-sync-last");
+  $("syBadge").textContent = cfg ? "activée" : "";
+  $("syState").textContent = msg ?? (cfg ? (last ? `Synchronisé à ${new Date(last).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}.` : "") : "");
+}
+$("syOn").onclick = async () => {
+  const token = $("syToken").value.trim(), pass = $("syPass").value;
+  if (!token || pass.length < 6) { $("syState").textContent = "Colle ta clé GitHub et choisis un mot de passe d’au moins 6 caractères."; return; }
+  localStorage.setItem("chemin-sync", JSON.stringify({ token, pass, gist: null }));
+  $("syToken").value = $("syPass").value = ""; buzz();
+  await sync();
+  const st = $("syState").textContent;
+  if (/incorrect|refusée/.test(st)) { localStorage.removeItem("chemin-sync"); renderSync(st); }
+};
+$("syNow").onclick = () => { buzz(); sync(); };
+$("syOff").onclick = () => {
+  if (!confirm("Désactiver la synchro sur cet appareil ? Tes données restent ici et dans ton gist.")) return;
+  localStorage.removeItem("chemin-sync"); localStorage.removeItem("chemin-sync-last"); renderSync();
+};
+sySnap = Object.fromEntries(Object.entries(syFlat(store)).map(([p, v]) => [p, syJ(v)]));
+window.onSaved = () => { syStamp(); if (!syCfg()) return; clearTimeout(syTimer); syTimer = setTimeout(sync, 2500); };
+document.addEventListener("visibilitychange", () => { if (!syCfg()) return; if (document.hidden) { clearTimeout(syTimer); sync(); } else sync(); });
+addEventListener("online", () => syCfg() && sync());
+renderSync(); sync();
 
 // Hors ligne : enregistre le service worker (seulement en https ou en local).
 if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
